@@ -17,7 +17,7 @@ import { LeadDrawer } from "../components/lead-drawer";
 import { LeadTable } from "../components/lead-table";
 import { ProvisionDialog } from "../components/provision-dialog";
 import { StageDialog } from "../components/stage-dialog";
-import { BOARD_ORDER, type LeadStage, STAGES } from "../lifecycle";
+import { type LeadStage, STAGE_ORDER, STAGES } from "../lifecycle";
 
 type View = "board" | "table";
 const ALL = "all";
@@ -116,7 +116,7 @@ export const OnboardingPage = () => {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL}>All stages</SelectItem>
-                {BOARD_ORDER.map((s) => (
+                {STAGE_ORDER.map((s) => (
                   <SelectItem key={s} value={s}>
                     {STAGES[s].label}
                   </SelectItem>

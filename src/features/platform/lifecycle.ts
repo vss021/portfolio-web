@@ -52,8 +52,8 @@ export const STAGES: Record<LeadStage, StageMeta> = {
   cancelled: { label: "Cancelled", description: "Withdrawn", badge: "outline", accent: "bg-zinc-500" },
 };
 
-/** Board column order: the pipeline first, then paused and closed stages. */
-export const BOARD_ORDER: LeadStage[] = [
+/** Every stage, in lifecycle order (table filters, menus). */
+export const STAGE_ORDER: LeadStage[] = [
   "new_request",
   "contacted",
   "demo",
@@ -64,6 +64,13 @@ export const BOARD_ORDER: LeadStage[] = [
   "rejected",
   "cancelled",
 ];
+
+/**
+ * Kanban columns: the onboarding pipeline only. Paused and closed leads
+ * (on hold, no response, rejected, cancelled) live in the table view.
+ * "Completed" is last and reachable only by provisioning an approved lead.
+ */
+export const BOARD_STAGES: LeadStage[] = ["new_request", "contacted", "demo", "approved", "completed"];
 
 const EXITS: LeadStage[] = ["on_hold", "no_response", "rejected", "cancelled"];
 export const PAUSED: LeadStage[] = ["on_hold", "no_response"];

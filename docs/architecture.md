@@ -93,7 +93,8 @@ The pattern is `react-hook-form` + `zodResolver(schema)`, with schemas mirroring
 
 `features/platform/pages/onboarding-page.tsx`:
 
-- **Board** (`lead-board.tsx`, `@dnd-kit/core`): 9 stage columns, with the pipeline first and paused/closed stages after it.
+- **Board** (`lead-board.tsx`, `@dnd-kit/core`): the 5 pipeline columns only (New request → Contacted → Demo → Approved → Completed). Paused and closed leads are linked to the table view.
+  - **Responsive:** large screens show 5 equal columns, tablets scroll columns sideways with snapping, and phones get a stage switcher with one full-width list (tap a card, then move it from the drawer).
   - Dragging a card dims every column it may not move to. The allowed moves come from `lifecycle.ts`, which mirrors the backend's `lead.policy.ts`.
   - Dropping opens `StageDialog`, which collects exactly what the target stage requires: a contact note, the demo date, the demo outcome, or a reason.
   - Dropping an approved lead on _Completed_ opens `ProvisionDialog`.

@@ -10,9 +10,10 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { CalendarClock, Copy, GripVertical } from "lucide-react";
+import { ArrowRight, CalendarClock, Copy, GripVertical } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { useMediaQuery } from "@/shared/hooks/use-media-query";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
@@ -20,7 +21,7 @@ import { Card } from "@/shared/ui/card";
 import { Skeleton } from "@/shared/ui/misc";
 
 import type { BoardColumn, Lead } from "../api";
-import { allowedTargets, BOARD_ORDER, type LeadStage, STAGES } from "../lifecycle";
+import { allowedTargets, BOARD_STAGES, type LeadStage, STAGES } from "../lifecycle";
 
 interface LeadBoardProps {
   columns: BoardColumn[] | undefined;
@@ -28,18 +29,22 @@ interface LeadBoardProps {
   onOpen: (lead: Lead) => void;
   /** A card was dropped on a column it is allowed to move to. */
   onMove: (lead: Lead, to: LeadStage) => void;
-  /** "+N more" in a column: show the full list in the table view. */
-  onShowAll: (stage: LeadStage) => void;
+  /** Show leads in the table view, filtered to `stage` (or all when omitted). */
+  onShowAll: (stage?: LeadStage) => void;
 }
 
-const LeadCardBody = ({ lead }: { lead: Lead }) => (
+type DropState = "idle" | "allowed" | "blocked";
+
+// ── Card ────────────────────────────────────────────────────────────────────
+
+const LeadCardBody = ({ lead, draggable = true }: { lead: Lead; draggable?: boolean }) => (
   <>
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0">
         <p className="truncate font-medium">{lead.name}</p>
         <p className="truncate text-xs text-muted-foreground">{lead.portfolioName}</p>
       </div>
-      <GripVertical className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+      {draggable && <GripVertical className="h-4 w-4 shrink-0 text-muted-foreground/50" />}
     </div>
     <div className="mt-3 flex flex-wrap items-center gap-1.5">
       {lead.demo?.scheduledAt && lead.stage === "demo" && (
@@ -80,77 +85,106 @@ const DraggableCard = ({ lead, onOpen }: { lead: Lead; onOpen: (lead: Lead) => v
   );
 };
 
-const Column = ({
+/** Tap-to-open card used on phones (no drag; moves happen in the drawer). */
+const StaticCard = ({ lead, onOpen }: { lead: Lead; onOpen: (lead: Lead) => void }) => (
+  <button type="button" onClick={() => onOpen(lead)} className="w-full text-left">
+    <Card className="p-3 shadow-sm transition-colors active:bg-muted/60">
+      <LeadCardBody lead={lead} draggable={false} />
+    </Card>
+  </button>
+);
+
+// ── Column ──────────────────────────────────────────────────────────────────
+
+const ColumnHeader = ({ column }: { column: BoardColumn }) => {
+  const meta = STAGES[column.stage];
+  return (
+    <header className="flex items-center gap-2 border-b p-3">
+      <span className={cn("h-2 w-2 shrink-0 rounded-full", meta.accent)} />
+      <h3 className="truncate text-sm font-semibold">{meta.label}</h3>
+      <span className="ml-auto rounded-full bg-background px-2 text-xs text-muted-foreground">
+        {column.total}
+      </span>
+    </header>
+  );
+};
+
+const ColumnFooter = ({
+  column,
+  onShowAll,
+}: {
+  column: BoardColumn;
+  onShowAll: (stage: LeadStage) => void;
+}) => {
+  const hidden = column.total - column.items.length;
+  if (column.total === 0) {
+    return (
+      <p className="p-4 text-center text-xs text-muted-foreground">{STAGES[column.stage].description}</p>
+    );
+  }
+  if (hidden <= 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onShowAll(column.stage)}
+      className="rounded p-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      +{hidden} more in table view
+    </button>
+  );
+};
+
+const DroppableColumn = ({
   column,
   dropState,
   onOpen,
   onShowAll,
 }: {
   column: BoardColumn;
-  dropState: "idle" | "allowed" | "blocked";
+  dropState: DropState;
   onOpen: (lead: Lead) => void;
   onShowAll: (stage: LeadStage) => void;
 }) => {
   const { setNodeRef, isOver } = useDroppable({ id: column.stage, disabled: dropState === "blocked" });
-  const meta = STAGES[column.stage];
-  const hidden = column.total - column.items.length;
 
   return (
     <section
       ref={setNodeRef}
-      aria-label={`${meta.label} (${column.total})`}
+      aria-label={`${STAGES[column.stage].label} (${column.total})`}
       className={cn(
-        "flex w-72 shrink-0 flex-col rounded-lg border bg-muted/30 transition-all",
+        // Tablet: fixed-width snapping columns that scroll sideways. Large screens: 5 equal columns.
+        "flex w-[78vw] max-w-[300px] shrink-0 snap-start flex-col rounded-lg border bg-muted/30 transition-all sm:w-72",
+        "xl:w-auto xl:min-w-0 xl:max-w-none",
         dropState === "blocked" && "opacity-40",
         dropState === "allowed" && "border-dashed border-primary/60",
         isOver && dropState === "allowed" && "bg-primary/10 ring-2 ring-primary",
       )}
     >
-      <header className="flex items-center gap-2 border-b p-3">
-        <span className={cn("h-2 w-2 rounded-full", meta.accent)} />
-        <h3 className="text-sm font-semibold">{meta.label}</h3>
-        <span className="ml-auto rounded-full bg-background px-2 text-xs text-muted-foreground">
-          {column.total}
-        </span>
-      </header>
-      <div className="flex max-h-[calc(100vh-18rem)] min-h-24 flex-col gap-2 overflow-y-auto p-2">
+      <ColumnHeader column={column} />
+      <div className="flex max-h-[calc(100vh-19rem)] min-h-28 flex-col gap-2 overflow-y-auto p-2">
         {column.items.map((lead) => (
           <DraggableCard key={lead._id} lead={lead} onOpen={onOpen} />
         ))}
-        {column.total === 0 && (
-          <p className="p-4 text-center text-xs text-muted-foreground">{meta.description}</p>
-        )}
-        {hidden > 0 && (
-          <button
-            type="button"
-            onClick={() => onShowAll(column.stage)}
-            className="rounded p-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            +{hidden} more in table view
-          </button>
-        )}
+        <ColumnFooter column={column} onShowAll={onShowAll} />
       </div>
     </section>
   );
 };
 
-/**
- * Kanban view of the onboarding pipeline. Dragging a card highlights only the
- * columns it may legally move to (mirrored lifecycle rules); dropping hands
- * over to the stage/provision dialog, which collects the required data.
- */
-export const LeadBoard = ({ columns, loading, onOpen, onMove, onShowAll }: LeadBoardProps) => {
+// ── Layouts ─────────────────────────────────────────────────────────────────
+
+/** Tablet and desktop: drag and drop between pipeline columns. */
+const DragBoard = ({
+  columns,
+  onOpen,
+  onMove,
+  onShowAll,
+}: Omit<LeadBoardProps, "loading" | "columns"> & { columns: BoardColumn[] }) => {
   const [dragging, setDragging] = useState<Lead>();
   const sensors = useSensors(
     // A small distance threshold keeps plain clicks working (open the drawer).
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor),
-  );
-
-  const ordered = useMemo(
-    () =>
-      BOARD_ORDER.map((stage) => columns?.find((c) => c.stage === stage) ?? { stage, total: 0, items: [] }),
-    [columns],
   );
   const targets = useMemo(() => (dragging ? allowedTargets(dragging) : []), [dragging]);
 
@@ -162,15 +196,8 @@ export const LeadBoard = ({ columns, loading, onOpen, onMove, onShowAll }: LeadB
     if (lead && to && to !== lead.stage && allowedTargets(lead).includes(to)) onMove(lead, to);
   };
 
-  if (loading) {
-    return (
-      <div className="flex gap-4 overflow-hidden">
-        {BOARD_ORDER.slice(0, 5).map((s) => (
-          <Skeleton key={s} className="h-96 w-72 shrink-0" />
-        ))}
-      </div>
-    );
-  }
+  const dropState = (stage: LeadStage): DropState =>
+    !dragging || stage === dragging.stage ? "idle" : targets.includes(stage) ? "allowed" : "blocked";
 
   return (
     <DndContext
@@ -179,20 +206,14 @@ export const LeadBoard = ({ columns, loading, onOpen, onMove, onShowAll }: LeadB
       onDragEnd={onDragEnd}
       onDragCancel={() => setDragging(undefined)}
     >
-      <div className="scrollbar-subtle flex gap-4 overflow-x-auto pb-4">
-        {ordered.map((column) => (
-          <Column
+      <div className="scrollbar-subtle flex snap-x gap-3 overflow-x-auto pb-3 xl:grid xl:grid-cols-5 xl:overflow-visible xl:pb-0">
+        {columns.map((column) => (
+          <DroppableColumn
             key={column.stage}
             column={column}
+            dropState={dropState(column.stage)}
             onOpen={onOpen}
             onShowAll={onShowAll}
-            dropState={
-              !dragging || column.stage === dragging.stage
-                ? "idle"
-                : targets.includes(column.stage)
-                  ? "allowed"
-                  : "blocked"
-            }
           />
         ))}
       </div>
@@ -204,5 +225,107 @@ export const LeadBoard = ({ columns, loading, onOpen, onMove, onShowAll }: LeadB
         )}
       </DragOverlay>
     </DndContext>
+  );
+};
+
+/** Phones: pick a stage, see its cards full width; tap a card to open and move it. */
+const StageSwitcherBoard = ({
+  columns,
+  onOpen,
+  onShowAll,
+}: Pick<LeadBoardProps, "onOpen" | "onShowAll"> & { columns: BoardColumn[] }) => {
+  const [active, setActive] = useState<LeadStage>(columns.find((c) => c.total > 0)?.stage ?? "new_request");
+  const column = columns.find((c) => c.stage === active) ?? columns[0];
+
+  return (
+    <div className="grid gap-3">
+      <div
+        role="tablist"
+        aria-label="Pipeline stage"
+        className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1"
+      >
+        {columns.map((c) => (
+          <button
+            key={c.stage}
+            type="button"
+            role="tab"
+            aria-selected={c.stage === active}
+            onClick={() => setActive(c.stage)}
+            className={cn(
+              "flex shrink-0 snap-start items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors",
+              c.stage === active
+                ? "border-primary bg-primary/10 font-medium text-foreground"
+                : "text-muted-foreground",
+            )}
+          >
+            <span className={cn("h-2 w-2 rounded-full", STAGES[c.stage].accent)} />
+            {STAGES[c.stage].label}
+            <span className="text-xs text-muted-foreground">{c.total}</span>
+          </button>
+        ))}
+      </div>
+      {column && (
+        <section aria-label={STAGES[column.stage].label} className="rounded-lg border bg-muted/30">
+          <ColumnHeader column={column} />
+          <div className="flex flex-col gap-2 p-2">
+            {column.items.map((lead) => (
+              <StaticCard key={lead._id} lead={lead} onOpen={onOpen} />
+            ))}
+            <ColumnFooter column={column} onShowAll={onShowAll} />
+          </div>
+        </section>
+      )}
+      <p className="text-center text-xs text-muted-foreground">Tap a lead to see details and move it.</p>
+    </div>
+  );
+};
+
+/**
+ * Kanban view of the onboarding pipeline (New request → Contacted → Demo →
+ * Approved → Completed). Paused and closed leads are kept out of the board and
+ * linked to the table view.
+ */
+export const LeadBoard = ({ columns, loading, onOpen, onMove, onShowAll }: LeadBoardProps) => {
+  const isTabletUp = useMediaQuery("(min-width: 768px)");
+
+  const pipeline = useMemo(
+    () =>
+      BOARD_STAGES.map((stage) => columns?.find((c) => c.stage === stage) ?? { stage, total: 0, items: [] }),
+    [columns],
+  );
+  const offBoard = useMemo(
+    () => (columns ?? []).filter((c) => !BOARD_STAGES.includes(c.stage)).reduce((sum, c) => sum + c.total, 0),
+    [columns],
+  );
+
+  if (loading) {
+    return (
+      <div className="flex gap-3 overflow-hidden xl:grid xl:grid-cols-5">
+        {BOARD_STAGES.map((s) => (
+          <Skeleton key={s} className="h-80 w-72 shrink-0 xl:w-auto" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-4">
+      {isTabletUp ? (
+        <DragBoard columns={pipeline} onOpen={onOpen} onMove={onMove} onShowAll={onShowAll} />
+      ) : (
+        <StageSwitcherBoard columns={pipeline} onOpen={onOpen} onShowAll={onShowAll} />
+      )}
+      {offBoard > 0 && (
+        <button
+          type="button"
+          onClick={() => onShowAll()}
+          className="inline-flex items-center gap-1.5 justify-self-start text-sm text-muted-foreground hover:text-foreground"
+        >
+          {offBoard} paused or closed {offBoard === 1 ? "lead" : "leads"} not shown on the board. View in
+          table
+          <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
   );
 };
