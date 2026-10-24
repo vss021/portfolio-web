@@ -118,7 +118,7 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
                 label="Demo date & time"
                 htmlFor="scheduledAt"
                 required
-                hint="Choose a day, then a time slot."
+                hint="Choose a day, then a time slot or any other time."
               >
                 <DateTimePicker
                   inline
