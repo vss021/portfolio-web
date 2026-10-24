@@ -1,13 +1,5 @@
-import { CalendarDays, ChevronDown, Clock, X } from "lucide-react";
-import {
-  type ButtonHTMLAttributes,
-  forwardRef,
-  type ReactNode,
-  useEffect,
-  useId,
-  useMemo,
-  useState,
-} from "react";
+import { CalendarDays, Clock, X } from "lucide-react";
+import { type ButtonHTMLAttributes, forwardRef, useEffect, useId, useMemo, useState } from "react";
 
 import { userTimezone } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
@@ -244,34 +236,30 @@ interface FieldProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   selected: Date | undefined;
   placeholder: string;
   open: boolean;
-  trailing?: ReactNode;
 }
 
 /** The field showing the chosen date and time (same look in both modes). Forwards its ref for the popover anchor. */
-const Field = forwardRef<HTMLButtonElement, FieldProps>(
-  ({ selected, placeholder, open, trailing, ...button }, ref) => (
-    <button
-      ref={ref}
-      type="button"
-      aria-expanded={open}
-      {...button}
-      className={cn(
-        "flex h-11 w-full items-center gap-2.5 rounded-md border border-input bg-background px-3 text-left text-sm ring-offset-background transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-[invalid=true]:border-destructive",
-        button.className,
-      )}
-    >
-      <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />
-      {selected ? (
-        <span className="font-medium">
-          {dateLabel.format(selected)} · {timeLabel.format(selected)}
-        </span>
-      ) : (
-        <span className="text-muted-foreground">{placeholder}</span>
-      )}
-      {trailing}
-    </button>
-  ),
-);
+const Field = forwardRef<HTMLButtonElement, FieldProps>(({ selected, placeholder, open, ...button }, ref) => (
+  <button
+    ref={ref}
+    type="button"
+    aria-expanded={open}
+    {...button}
+    className={cn(
+      "flex h-11 w-full items-center gap-2.5 rounded-md border border-input bg-background px-3 text-left text-sm ring-offset-background transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-[invalid=true]:border-destructive",
+      button.className,
+    )}
+  >
+    <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />
+    {selected ? (
+      <span className="font-medium">
+        {dateLabel.format(selected)} · {timeLabel.format(selected)}
+      </span>
+    ) : (
+      <span className="text-muted-foreground">{placeholder}</span>
+    )}
+  </button>
+));
 Field.displayName = "DateTimeField";
 
 /**
@@ -328,16 +316,7 @@ export const DateTimePicker = ({
           <Field
             {...fieldProps}
             onClick={() => (open ? close() : setOpen(true))}
-            className={selected ? "pr-20" : undefined}
-            trailing={
-              <ChevronDown
-                className={cn(
-                  "ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform",
-                  selected && "mr-7",
-                  open && "rotate-180",
-                )}
-              />
-            }
+            className={selected ? "pr-10" : undefined}
           />
           {clear}
         </div>
