@@ -13,7 +13,7 @@ import { store } from "./store";
 export const App = () => (
   <Provider store={store}>
     <ThemeProvider defaultTheme="dark">
-      <RouterProvider router={router} />
+      <RouterProvider router={router} future={{ v7_startTransition: true }} />
       <ToastContainer position="bottom-right" theme="dark" />
     </ThemeProvider>
   </Provider>

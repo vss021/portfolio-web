@@ -27,79 +27,91 @@ import { NotFound } from "./pages/not-found";
 
 const P = PERMISSIONS;
 
-export const router = createBrowserRouter([
-  // Public site: portfolio, project pages, booking, privacy (shared header + footer)
+export const router = createBrowserRouter(
+  [
+    // Public site: portfolio, project pages, booking, privacy (shared header + footer)
+    {
+      element: <PublicLayout />,
+      children: [
+        { path: "/", element: <HomePage /> },
+        { path: "/project/:slug", element: <ProjectPage /> },
+        {
+          path: "/booking",
+          element: (
+            <Suspense fallback={<LoadingState className="min-h-[60vh]" />}>
+              <BookingPage />
+            </Suspense>
+          ),
+        },
+        {
+          path: "/privacy",
+          element: (
+            <Suspense fallback={<LoadingState className="min-h-[60vh]" />}>
+              <PrivacyPage />
+            </Suspense>
+          ),
+        },
+      ],
+    },
+
+    // Auth pages
+
+    { path: "/login", element: <LoginPage /> },
+    { path: "/password/forgot", element: <ForgotPasswordPage /> },
+    { path: "/password/reset/:token", element: <ResetPasswordPage /> },
+
+    // Dashboard (both roles; permissions decide the pages)
+    {
+      path: "/dashboard",
+      element: (
+        <RequireAuth>
+          <DashboardLayout />
+        </RequireAuth>
+      ),
+      children: [
+        { index: true, element: <DashboardHome /> },
+        { path: "account", element: <AccountPage /> },
+
+        // Super Admin
+        {
+          element: <RequirePermission permission={P.LEADS_READ} />,
+          children: [{ path: "onboarding", element: <OnboardingPage /> }],
+        },
+        {
+          element: <RequirePermission permission={P.TENANTS_READ_ANY} />,
+          children: [{ path: "tenants", element: <TenantsPage /> }],
+        },
+
+        // Client Admin
+        {
+          element: <RequirePermission permission={P.PORTFOLIO_READ} />,
+          children: [
+            { path: "profile", element: <ProfilePage /> },
+            { path: "projects", element: <ProjectsPage /> },
+            { path: "projects/:id", element: <ProjectEditorPage /> },
+            { path: "skills", element: <SkillsPage /> },
+            { path: "timeline", element: <TimelinePage /> },
+            { path: "tools", element: <ToolsPage /> },
+          ],
+        },
+        {
+          element: <RequirePermission permission={P.MESSAGES_READ} />,
+          children: [{ path: "messages", element: <MessagesPage /> }],
+        },
+        { path: "*", element: <NotFound /> },
+      ],
+    },
+
+    { path: "*", element: <NotFound /> },
+  ],
   {
-    element: <PublicLayout />,
-    children: [
-      { path: "/", element: <HomePage /> },
-      { path: "/project/:slug", element: <ProjectPage /> },
-      {
-        path: "/booking",
-        element: (
-          <Suspense fallback={<LoadingState className="min-h-[60vh]" />}>
-            <BookingPage />
-          </Suspense>
-        ),
-      },
-      {
-        path: "/privacy",
-        element: (
-          <Suspense fallback={<LoadingState className="min-h-[60vh]" />}>
-            <PrivacyPage />
-          </Suspense>
-        ),
-      },
-    ],
+    // Opt in to React Router v7 behaviour now (silences the upgrade warnings).
+    future: {
+      v7_relativeSplatPath: true,
+      v7_fetcherPersist: true,
+      v7_normalizeFormMethod: true,
+      v7_partialHydration: true,
+      v7_skipActionErrorRevalidation: true,
+    },
   },
-
-  // Auth pages
-
-  { path: "/login", element: <LoginPage /> },
-  { path: "/password/forgot", element: <ForgotPasswordPage /> },
-  { path: "/password/reset/:token", element: <ResetPasswordPage /> },
-
-  // Dashboard (both roles; permissions decide the pages)
-  {
-    path: "/dashboard",
-    element: (
-      <RequireAuth>
-        <DashboardLayout />
-      </RequireAuth>
-    ),
-    children: [
-      { index: true, element: <DashboardHome /> },
-      { path: "account", element: <AccountPage /> },
-
-      // Super Admin
-      {
-        element: <RequirePermission permission={P.LEADS_READ} />,
-        children: [{ path: "onboarding", element: <OnboardingPage /> }],
-      },
-      {
-        element: <RequirePermission permission={P.TENANTS_READ_ANY} />,
-        children: [{ path: "tenants", element: <TenantsPage /> }],
-      },
-
-      // Client Admin
-      {
-        element: <RequirePermission permission={P.PORTFOLIO_READ} />,
-        children: [
-          { path: "profile", element: <ProfilePage /> },
-          { path: "projects", element: <ProjectsPage /> },
-          { path: "projects/:id", element: <ProjectEditorPage /> },
-          { path: "skills", element: <SkillsPage /> },
-          { path: "timeline", element: <TimelinePage /> },
-          { path: "tools", element: <ToolsPage /> },
-        ],
-      },
-      {
-        element: <RequirePermission permission={P.MESSAGES_READ} />,
-        children: [{ path: "messages", element: <MessagesPage /> }],
-      },
-      { path: "*", element: <NotFound /> },
-    ],
-  },
-
-  { path: "*", element: <NotFound /> },
-]);
+);
