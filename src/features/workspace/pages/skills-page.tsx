@@ -1,0 +1,174 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { toast } from "react-toastify";
+import { z } from "zod";
+
+import { getErrorMessage } from "@/shared/api/errors";
+import { FileInput } from "@/shared/components/file-input";
+import { FormField } from "@/shared/components/form-field";
+import { PageHeader } from "@/shared/components/page-header";
+import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states";
+import { toFormData } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Card } from "@/shared/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Input } from "@/shared/ui/input";
+import { Progress } from "@/shared/ui/misc";
+
+import {
+  type Skill,
+  useCreateSkillMutation,
+  useDeleteSkillMutation,
+  useSkillsQuery,
+  useUpdateSkillMutation,
+} from "../api";
+import { PublishSwitch, RowActions } from "../components/content-controls";
+
+const schema = z.object({
+  title: z.string().trim().min(1, "Name the skill.").max(100),
+  proficiency: z.coerce.number<string>().int().min(0, "0–100").max(100, "0–100"),
+});
+type Values = z.input<typeof schema>;
+
+const ICON_ACCEPT = "image/svg+xml,image/png,image/jpeg,image/webp";
+
+const SkillDialog = ({ skill, open, onClose }: { skill?: Skill; open: boolean; onClose: () => void }) => {
+  const [create, createState] = useCreateSkillMutation();
+  const [update, updateState] = useUpdateSkillMutation();
+  const [icon, setIcon] = useState<File | null>(null);
+  const [iconError, setIconError] = useState<string>();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<Values, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) });
+
+  useEffect(() => {
+    if (open) {
+      reset({ title: skill?.title ?? "", proficiency: String(skill?.proficiency ?? 70) });
+      setIcon(null);
+      setIconError(undefined);
+    }
+  }, [open, skill, reset]);
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (!skill && !icon) {
+      setIconError("An icon is required.");
+      return;
+    }
+    try {
+      const body = icon
+        ? toFormData({ ...values, ...(!skill && { status: "published" }) }, { svg: icon })
+        : values;
+      if (skill) await update({ id: skill._id, body }).unwrap();
+      else await create(body).unwrap();
+      toast.success(skill ? "Skill updated" : "Skill added");
+      onClose();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{skill ? "Edit skill" : "Add skill"}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate>
+          <FormField label="Skill" htmlFor="title" required error={errors.title?.message}>
+            <Input id="title" placeholder="e.g. TypeScript" {...register("title")} />
+          </FormField>
+          <FormField label="Proficiency (0–100)" htmlFor="proficiency" error={errors.proficiency?.message}>
+            <Input id="proficiency" type="number" min={0} max={100} {...register("proficiency")} />
+          </FormField>
+          <FileInput
+            label={skill ? "Icon" : "Icon *"}
+            accept={ICON_ACCEPT}
+            currentUrl={skill?.svg.url}
+            value={icon}
+            onChange={(f) => {
+              setIcon(f);
+              setIconError(undefined);
+            }}
+            error={iconError}
+            hint="SVG or PNG, up to 1 MB."
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={createState.isLoading || updateState.isLoading}>
+              {skill ? "Save" : "Add skill"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export const SkillsPage = () => {
+  const { data, isLoading, error, refetch } = useSkillsQuery({ sort: "sortOrder" });
+  const [update] = useUpdateSkillMutation();
+  const [remove] = useDeleteSkillMutation();
+  const [editing, setEditing] = useState<Skill | undefined>();
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const open = (skill?: Skill) => {
+    setEditing(skill);
+    setDialogOpen(true);
+  };
+
+  return (
+    <div className="grid gap-6">
+      <PageHeader
+        title="Skills"
+        description="What you're good at, with a proficiency level."
+        actions={
+          <Button onClick={() => open()}>
+            <Plus /> Add skill
+          </Button>
+        }
+      />
+      {isLoading ? (
+        <LoadingState />
+      ) : error ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : !data?.items.length ? (
+        <EmptyState title="No skills yet" description="Add the technologies you work with." />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {data.items.map((skill) => (
+            <Card key={skill._id} className="flex flex-col gap-4 p-4">
+              <div className="flex items-start gap-3">
+                <img src={skill.svg.url} alt="" className="h-10 w-10 shrink-0 object-contain" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{skill.title}</p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <Progress value={skill.proficiency} className="h-1.5" />
+                    <span className="w-9 text-right text-xs text-muted-foreground">{skill.proficiency}%</span>
+                  </div>
+                </div>
+                <RowActions
+                  name={skill.title}
+                  onEdit={() => open(skill)}
+                  onDelete={() => remove(skill._id).unwrap()}
+                />
+              </div>
+              <PublishSwitch
+                label={skill.title}
+                status={skill.status}
+                onChange={(status) => update({ id: skill._id, body: { status } }).unwrap()}
+              />
+            </Card>
+          ))}
+        </div>
+      )}
+      <SkillDialog skill={editing} open={dialogOpen} onClose={() => setDialogOpen(false)} />
+    </div>
+  );
+};

@@ -1,0 +1,117 @@
+# Frontend architecture
+
+React 18, TypeScript (strict), Vite, Tailwind with shadcn/Radix primitives, RTK Query, react-hook-form and Zod 4.
+
+One app serves three audiences:
+
+| Route                   | Audience                                                       | Auth           | Data source                                               |
+| ----------------------- | -------------------------------------------------------------- | -------------- | --------------------------------------------------------- |
+| `/`, `/project/:slug`   | Portfolio visitors                                             | none           | `/public/portfolio/*` with `X-Portfolio-Key` (no cookies) |
+| `/booking`              | Prospects                                                      | none           | `POST /public/demo-requests`                              |
+| `/login`, `/password/*` | Everyone with an account                                       | –              | `/auth/*`                                                 |
+| `/dashboard/*`          | **Client Admin** (own portfolio) or **Super Admin** (platform) | session cookie | `/client/*` or `/admin/*`                                 |
+
+`/dashboard` is a single shell: the sidebar, the landing page and every route are chosen by the **permissions** returned from `/auth/me`. A Super Admin sees _Platform → Overview, Onboarding, Tenants_; a Client Admin sees _Portfolio → Overview, Profile, Projects, Skills, Timeline, Tools, Messages_. The API enforces the same permissions independently; hiding UI is never the security boundary.
+
+## Folder structure
+
+```
+src/
+├── main.tsx                 Entry: mounts <App/>
+├── app/                     Composition only (may import any feature's pages)
+│   ├── app.tsx              Providers: Redux store, theme, router, toasts
+│   ├── router.tsx           Every route + guards
+│   ├── lazy-pages.tsx       Code-split dashboard/booking pages (public site stays light)
+│   ├── navigation.ts        Sidebar config: items carry the permission they require
+│   ├── store.ts             RTK store: two RTK Query caches, no hand-written slices
+│   ├── guards/              RequireAuth, RequirePermission
+│   ├── layouts/             PublicLayout (portfolio), DashboardLayout (sidebar, user menu, tenant banner)
+│   └── pages/               DashboardHome (role-based landing), NotFound
+├── features/                One folder per feature; public API = index.ts
+│   ├── auth/                Session (`useSession`, `can()`), login, password pages, account page
+│   ├── portfolio/           Public site: sections, project page, footer, `config/personal.ts`
+│   ├── booking/             `/booking` demo request form
+│   ├── workspace/           Client Admin: overview, profile, projects, skills, timeline, tools, messages
+│   └── platform/            Super Admin: overview, onboarding (kanban + table + drawer), tenants
+└── shared/                  No feature knowledge
+    ├── api/                 `baseApi` (cookies) + `publicApi` (key, no cookies), error helpers
+    ├── components/          PageHeader, states (Loading/Empty/Error/Forbidden), FormField, FileInput,
+    │                        ConfirmDialog, PaginationBar, CopyField, ThemeProvider
+    ├── config/              env (Zod-validated VITE_ vars), permissions (mirrors the backend)
+    ├── hooks/               useDebounce, useTheme
+    ├── lib/                 cn, slugify, toFormData, clipboard, date formatting
+    ├── types/               API envelope types
+    └── ui/                  Typed shadcn/Radix primitives
+```
+
+### Rules (enforced by ESLint)
+
+- A feature uses another feature only through its index: `import { useSession } from "@/features/auth"` (deep imports such as `@/features/auth/api` fail lint).
+- No `../../` climbing: use `@/…`. Inside a feature, use `./` and `../`.
+- `shared/` knows nothing about features. `app/` is the only place that composes features.
+- Imports are sorted (`simple-import-sort`), type-only imports use `import { type X }`, and Prettier formats everything.
+
+## Data flow
+
+```mermaid
+flowchart LR
+  subgraph UI
+    P[Page / component]
+  end
+  P -- "useXQuery / useXMutation" --> RQ[(RTK Query cache)]
+  RQ -- "baseApi: credentials include" --> API1["/auth · /client · /admin"]
+  RQ -- "publicApi: X-Portfolio-Key, no cookies" --> API2["/public/portfolio/*"]
+  API1 & API2 -- "{ success, data, meta }" --> T["transformResponse: unwrap / unwrapPage"]
+  T --> RQ
+  M[Mutation] -- "invalidatesTags" --> RQ
+```
+
+- **Server state lives only in RTK Query.** Features inject endpoints into `baseApi`/`publicApi` (`features/*/api.ts`). `transformResponse` unwraps the envelope, so components receive plain data (`Paginated<T>` = `{ items, meta }` for lists).
+- **Cache invalidation by tags**:
+  - Mutations invalidate tags such as `"Project"` and `"LeadBoard"`. Every list that shows the data refetches.
+  - Moving a lead refreshes the board, the table, the drawer and the dashboard KPIs together.
+- **Two API clients by design**:
+  - The public backend family rejects credentialed CORS, so the portfolio site calls it with `credentials: "omit"` and the publishable key header.
+  - The dashboard uses cookies (`credentials: "include"`).
+- **Errors**:
+  - `getErrorMessage(err)` returns the backend's human message (or a network message) for toasts.
+  - `getFieldErrors(err)` maps the backend's `errors[]` to form fields, so server validation shows next to the input.
+- **Session**:
+  - `useSession()` wraps `GET /auth/me`, returning `user`, `tenant` and `permissions`.
+  - `RequireAuth` redirects a 401 to `/login`, remembering the target URL.
+  - Logout resets the whole API cache, so nothing from the previous session survives.
+
+## Forms
+
+The pattern is `react-hook-form` + `zodResolver(schema)`, with schemas mirroring the backend rules (same lengths, URL and password policy) so most errors show before a request is made.
+
+- Multipart forms (files) use `toFormData(values, files)`. Edits without a file send JSON.
+- `FileInput` previews images with object URLs and cleans them up.
+- Destructive actions always go through `ConfirmDialog`, which names the target.
+
+## Onboarding UI (Super Admin)
+
+`features/platform/pages/onboarding-page.tsx`:
+
+- **Board** (`lead-board.tsx`, `@dnd-kit/core`): 9 stage columns, with the pipeline first and paused/closed stages after it.
+  - Dragging a card dims every column it may not move to. The allowed moves come from `lifecycle.ts`, which mirrors the backend's `lead.policy.ts`.
+  - Dropping opens `StageDialog`, which collects exactly what the target stage requires: a contact note, the demo date, the demo outcome, or a reason.
+  - Dropping an approved lead on _Completed_ opens `ProvisionDialog`.
+  - Keyboard: Enter opens a card, Space starts a keyboard drag.
+- **Table** (`lead-table.tsx`): sortable columns, stage filter, search and pagination. _+N more_ in a board column jumps to the table filtered to that stage.
+- **Drawer** (`lead-drawer.tsx`):
+  - request details and demo info;
+  - the "Move to…" menu, listing allowed stages only;
+  - provisioning;
+  - internal notes;
+  - activity logging (note, call, email, meeting) and the full timeline.
+- **URL state**: `?view=table&stage=demo&lead=<id>` is kept in the URL, so views are shareable and survive reloads, and the back button closes the drawer.
+- **Provisioning result**: the temporary password and publishable key are shown **once** with copy buttons, and the dialog can't be dismissed by clicking outside.
+
+## Adding a page
+
+1. Write the endpoint(s) in the feature's `api.ts` (`injectEndpoints`, with tags).
+2. Build the page in `features/<name>/pages/`, using `PageHeader`, the state components and `FormField`.
+3. Export it from the feature's `index.ts`, then add it to `app/lazy-pages.tsx` (dashboard pages) and `app/router.tsx` under the right `RequirePermission`.
+4. Add a `NAVIGATION` entry with its permission.
+5. Run `npm run check`.

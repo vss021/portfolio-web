@@ -1,0 +1,29 @@
+import { type ComponentType, lazy, type LazyExoticComponent } from "react";
+
+/**
+ * Route-level code splitting: the public portfolio ships without the admin
+ * console. Each feature becomes its own chunk, loaded on first visit.
+ */
+const page = <M extends Record<string, unknown>>(
+  load: () => Promise<M>,
+  name: keyof M & string,
+): LazyExoticComponent<ComponentType> =>
+  lazy(() => load().then((m) => ({ default: m[name] as ComponentType })));
+
+const platform = () => import("@/features/platform");
+const workspace = () => import("@/features/workspace");
+
+export const BookingPage = page(() => import("@/features/booking"), "BookingPage");
+
+export const OnboardingPage = page(platform, "OnboardingPage");
+export const TenantsPage = page(platform, "TenantsPage");
+export const PlatformOverviewPage = page(platform, "PlatformOverviewPage");
+
+export const WorkspaceOverviewPage = page(workspace, "WorkspaceOverviewPage");
+export const ProfilePage = page(workspace, "ProfilePage");
+export const ProjectsPage = page(workspace, "ProjectsPage");
+export const ProjectEditorPage = page(workspace, "ProjectEditorPage");
+export const SkillsPage = page(workspace, "SkillsPage");
+export const TimelinePage = page(workspace, "TimelinePage");
+export const ToolsPage = page(workspace, "ToolsPage");
+export const MessagesPage = page(workspace, "MessagesPage");

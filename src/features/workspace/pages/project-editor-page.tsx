@@ -1,0 +1,234 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowLeft } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { toast } from "react-toastify";
+import { z } from "zod";
+
+import { getErrorMessage, getFieldErrors } from "@/shared/api/errors";
+import { FileInput } from "@/shared/components/file-input";
+import { FormField } from "@/shared/components/form-field";
+import { PageHeader } from "@/shared/components/page-header";
+import { ErrorState, LoadingState } from "@/shared/components/states";
+import { toFormData } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Card, CardContent } from "@/shared/ui/card";
+import { Input } from "@/shared/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Textarea } from "@/shared/ui/textarea";
+
+import { type Project, useCreateProjectMutation, useProjectQuery, useUpdateProjectMutation } from "../api";
+
+const httpUrl = z.url({ protocol: /^https?$/, error: "Enter a full http(s) URL." });
+
+const schema = z.object({
+  title: z.string().trim().min(2, "Give the project a title.").max(200),
+  description: z.string().trim().min(10, "Describe the project (10+ characters).").max(10_000),
+  gitRepoLink: httpUrl,
+  projectLink: z.union([z.literal(""), httpUrl]),
+  technologies: z.string().trim().min(1, "List the technologies, comma-separated.").max(1000),
+  stack: z.string().trim().min(1, "Choose a stack.").max(100),
+  deployed: z.enum(["Yes", "No"]),
+  status: z.enum(["draft", "published"]),
+});
+type Values = z.infer<typeof schema>;
+
+const STACKS = ["Full Stack", "MERN", "MEAN", "Next.js", "React.js", "Frontend", "Backend", "Mobile"];
+
+const EMPTY: Values = {
+  title: "",
+  description: "",
+  gitRepoLink: "",
+  projectLink: "",
+  technologies: "",
+  stack: "",
+  deployed: "No",
+  status: "draft",
+};
+
+const toValues = (p: Project): Values => ({
+  title: p.title,
+  description: p.description,
+  gitRepoLink: p.gitRepoLink,
+  projectLink: p.projectLink ?? "",
+  technologies: p.technologies,
+  stack: p.stack,
+  deployed: p.deployed,
+  status: p.status,
+});
+
+/** Create (`/dashboard/projects/new`) or edit (`/dashboard/projects/:id`) a project. */
+export const ProjectEditorPage = () => {
+  const { id } = useParams();
+  const isNew = !id || id === "new";
+  const navigate = useNavigate();
+  const existing = useProjectQuery(id ?? "", { skip: isNew });
+  const [create, createState] = useCreateProjectMutation();
+  const [update, updateState] = useUpdateProjectMutation();
+  const [banner, setBanner] = useState<File | null>(null);
+  const [bannerError, setBannerError] = useState<string>();
+
+  const {
+    register,
+    handleSubmit,
+    control,
+    reset,
+    setError,
+    formState: { errors },
+  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: EMPTY });
+
+  useEffect(() => {
+    if (existing.data) reset(toValues(existing.data));
+  }, [existing.data, reset]);
+
+  if (!isNew && existing.isLoading) return <LoadingState />;
+  if (!isNew && existing.error)
+    return <ErrorState error={existing.error} onRetry={() => void existing.refetch()} />;
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (isNew && !banner) {
+      setBannerError("A banner image is required.");
+      return;
+    }
+    try {
+      const body = banner ? toFormData(values, { projectBanner: banner }) : values;
+      if (isNew) await create(body).unwrap();
+      else await update({ id, body }).unwrap();
+      toast.success(isNew ? "Project created" : "Project saved");
+      navigate("/dashboard/projects");
+    } catch (err) {
+      for (const [name, message] of Object.entries(getFieldErrors(err))) {
+        if (name in EMPTY) setError(name as keyof Values, { message });
+      }
+      toast.error(getErrorMessage(err));
+    }
+  });
+
+  const field = (name: keyof Values) => ({ id: name, "aria-invalid": !!errors[name], ...register(name) });
+
+  return (
+    <form onSubmit={(e) => void onSubmit(e)} className="grid gap-6" noValidate>
+      <Button asChild variant="ghost" className="-ml-3 w-fit">
+        <Link to="/dashboard/projects">
+          <ArrowLeft /> All projects
+        </Link>
+      </Button>
+      <PageHeader
+        title={isNew ? "New project" : (existing.data?.title ?? "Edit project")}
+        description={!isNew && existing.data ? `Public URL: /project/${existing.data.slug}` : undefined}
+        actions={
+          <Button type="submit" loading={createState.isLoading || updateState.isLoading}>
+            {isNew ? "Create project" : "Save changes"}
+          </Button>
+        }
+      />
+
+      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+        <Card>
+          <CardContent className="grid gap-4 pt-6">
+            <FormField label="Title" htmlFor="title" required error={errors.title?.message}>
+              <Input {...field("title")} />
+            </FormField>
+            <FormField label="Description" htmlFor="description" required error={errors.description?.message}>
+              <Textarea rows={8} {...field("description")} />
+            </FormField>
+            <FormField
+              label="Technologies"
+              htmlFor="technologies"
+              required
+              error={errors.technologies?.message}
+              hint="Comma-separated, e.g. React, Node.js, MongoDB"
+            >
+              <Input {...field("technologies")} />
+            </FormField>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField
+                label="Repository URL"
+                htmlFor="gitRepoLink"
+                required
+                error={errors.gitRepoLink?.message}
+              >
+                <Input type="url" placeholder="https://github.com/…" {...field("gitRepoLink")} />
+              </FormField>
+              <FormField label="Live URL" htmlFor="projectLink" error={errors.projectLink?.message}>
+                <Input type="url" placeholder="https://" {...field("projectLink")} />
+              </FormField>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="grid gap-4 pt-6">
+            <FileInput
+              label={isNew ? "Banner image *" : "Banner image"}
+              accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+              currentUrl={existing.data?.projectBanner.url}
+              value={banner}
+              onChange={(file) => {
+                setBanner(file);
+                setBannerError(undefined);
+              }}
+              error={bannerError}
+              hint="Up to 5 MB."
+            />
+            <Controller
+              control={control}
+              name="stack"
+              render={({ field: f }) => (
+                <FormField label="Stack" htmlFor="stack" required error={errors.stack?.message}>
+                  <Select value={f.value} onValueChange={f.onChange}>
+                    <SelectTrigger id="stack">
+                      <SelectValue placeholder="Choose…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[...new Set([...STACKS, f.value].filter(Boolean))].map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {s}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+              )}
+            />
+            <Controller
+              control={control}
+              name="deployed"
+              render={({ field: f }) => (
+                <FormField label="Deployed" htmlFor="deployed">
+                  <Select value={f.value} onValueChange={f.onChange}>
+                    <SelectTrigger id="deployed">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Yes">Yes, it's live</SelectItem>
+                      <SelectItem value="No">No</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormField>
+              )}
+            />
+            <Controller
+              control={control}
+              name="status"
+              render={({ field: f }) => (
+                <FormField label="Visibility" htmlFor="status" hint="Drafts never appear on the public site.">
+                  <Select value={f.value} onValueChange={f.onChange}>
+                    <SelectTrigger id="status">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="draft">Draft</SelectItem>
+                      <SelectItem value="published">Published</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormField>
+              )}
+            />
+          </CardContent>
+        </Card>
+      </div>
+    </form>
+  );
+};

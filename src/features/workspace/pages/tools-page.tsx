@@ -1,0 +1,159 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { toast } from "react-toastify";
+import { z } from "zod";
+
+import { getErrorMessage } from "@/shared/api/errors";
+import { FileInput } from "@/shared/components/file-input";
+import { FormField } from "@/shared/components/form-field";
+import { PageHeader } from "@/shared/components/page-header";
+import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states";
+import { toFormData } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Card } from "@/shared/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Input } from "@/shared/ui/input";
+
+import {
+  type Tool,
+  useCreateToolMutation,
+  useDeleteToolMutation,
+  useToolsQuery,
+  useUpdateToolMutation,
+} from "../api";
+import { PublishSwitch, RowActions } from "../components/content-controls";
+
+const schema = z.object({ name: z.string().trim().min(1, "Name the tool.").max(100) });
+type Values = z.infer<typeof schema>;
+
+const ToolDialog = ({ tool, open, onClose }: { tool?: Tool; open: boolean; onClose: () => void }) => {
+  const [create, createState] = useCreateToolMutation();
+  const [update, updateState] = useUpdateToolMutation();
+  const [icon, setIcon] = useState<File | null>(null);
+  const [iconError, setIconError] = useState<string>();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<Values>({ resolver: zodResolver(schema) });
+
+  useEffect(() => {
+    if (open) {
+      reset({ name: tool?.name ?? "" });
+      setIcon(null);
+      setIconError(undefined);
+    }
+  }, [open, tool, reset]);
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (!tool && !icon) {
+      setIconError("An icon is required.");
+      return;
+    }
+    try {
+      const body = icon
+        ? toFormData({ ...values, ...(!tool && { status: "published" }) }, { svg: icon })
+        : values;
+      if (tool) await update({ id: tool._id, body }).unwrap();
+      else await create(body).unwrap();
+      toast.success(tool ? "Tool updated" : "Tool added");
+      onClose();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{tool ? "Edit tool" : "Add tool"}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate>
+          <FormField label="Name" htmlFor="name" required error={errors.name?.message}>
+            <Input id="name" placeholder="e.g. VS Code" {...register("name")} />
+          </FormField>
+          <FileInput
+            label={tool ? "Icon" : "Icon *"}
+            accept="image/svg+xml,image/png,image/jpeg,image/webp"
+            currentUrl={tool?.svg.url}
+            value={icon}
+            onChange={(f) => {
+              setIcon(f);
+              setIconError(undefined);
+            }}
+            error={iconError}
+            hint="SVG or PNG, up to 1 MB."
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={createState.isLoading || updateState.isLoading}>
+              {tool ? "Save" : "Add tool"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export const ToolsPage = () => {
+  const { data, isLoading, error, refetch } = useToolsQuery({ sort: "sortOrder" });
+  const [update] = useUpdateToolMutation();
+  const [remove] = useDeleteToolMutation();
+  const [editing, setEditing] = useState<Tool | undefined>();
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const open = (tool?: Tool) => {
+    setEditing(tool);
+    setDialogOpen(true);
+  };
+
+  return (
+    <div className="grid gap-6">
+      <PageHeader
+        title="Tools & technologies"
+        description="Software you use day to day."
+        actions={
+          <Button onClick={() => open()}>
+            <Plus /> Add tool
+          </Button>
+        }
+      />
+      {isLoading ? (
+        <LoadingState />
+      ) : error ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : !data?.items.length ? (
+        <EmptyState title="No tools yet" description="Show the software you build with." />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {data.items.map((tool) => (
+            <Card key={tool._id} className="flex flex-col gap-4 p-4">
+              <div className="flex items-center gap-3">
+                <img src={tool.svg.url} alt="" className="h-10 w-10 shrink-0 object-contain" />
+                <p className="min-w-0 flex-1 truncate font-medium">{tool.name}</p>
+                <RowActions
+                  name={tool.name}
+                  onEdit={() => open(tool)}
+                  onDelete={() => remove(tool._id).unwrap()}
+                />
+              </div>
+              <PublishSwitch
+                label={tool.name}
+                status={tool.status}
+                onChange={(status) => update({ id: tool._id, body: { status } }).unwrap()}
+              />
+            </Card>
+          ))}
+        </div>
+      )}
+      <ToolDialog tool={editing} open={dialogOpen} onClose={() => setDialogOpen(false)} />
+    </div>
+  );
+};

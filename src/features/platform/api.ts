@@ -1,0 +1,189 @@
+import { baseApi, cleanParams, unwrap, unwrapPage } from "@/shared/api/base-api";
+import type { ListParams, Paginated } from "@/shared/types/api";
+
+import type { DemoStatus, LeadStage } from "./lifecycle";
+
+export interface LeadActivity {
+  _id: string;
+  type: "created" | "note" | "call" | "email" | "meeting" | "stage_change" | "demo_updated" | "provisioned";
+  note?: string;
+  fromStage?: LeadStage;
+  toStage?: LeadStage;
+  actorUserId?: string;
+  createdAt: string;
+}
+
+export interface LeadDemo {
+  scheduledAt?: string;
+  timezone?: string;
+  meetingUrl?: string;
+  status?: DemoStatus;
+  outcome?: string;
+}
+
+export interface Lead {
+  _id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  portfolioName: string;
+  profession?: string;
+  message?: string;
+  source: string;
+  preferredDemoAt?: string;
+  timezone?: string;
+  consentVersion: string;
+  stage: LeadStage;
+  stageBeforePause?: LeadStage;
+  internalNotes?: string;
+  flags: string[];
+  contactedAt?: string;
+  demo?: LeadDemo;
+  approval?: { approvedAt?: string };
+  closedReason?: string;
+  tenantId?: string;
+  provisionedAt?: string;
+  activities?: LeadActivity[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BoardColumn {
+  stage: LeadStage;
+  total: number;
+  items: Lead[];
+}
+
+export interface ChangeStageInput {
+  id: string;
+  stage: LeadStage;
+  reason?: string;
+  note?: string;
+  demo?: LeadDemo;
+}
+
+export interface ProvisionInput {
+  id: string;
+  tenantName: string;
+  tenantSlug: string;
+  adminName?: string;
+  adminEmail?: string;
+}
+
+export interface ProvisionResult {
+  lead: Lead;
+  tenant: { id: string; name: string; slug: string };
+  credentials: { email: string; temporaryPassword: string };
+  publishableKey: string;
+}
+
+export type TenantStatus = "provisioning" | "active" | "suspended" | "offboarding" | "archived";
+
+export interface PlatformTenant {
+  _id: string;
+  name: string;
+  slug: string;
+  status: TenantStatus;
+  publicAccessEnabled: boolean;
+  onboardingStatus: string;
+  activatedAt?: string;
+  suspendedAt?: string;
+  suspensionReason?: string;
+  createdAt: string;
+}
+
+export interface PlatformDashboard {
+  leads: {
+    counts: Record<LeadStage, number>;
+    upcomingDemos: Pick<Lead, "_id" | "name" | "portfolioName" | "demo" | "stage">[];
+    recent: Pick<Lead, "_id" | "name" | "portfolioName" | "stage" | "createdAt" | "flags">[];
+  };
+  tenants: Record<TenantStatus, number>;
+}
+
+const LEAD_TAGS = ["Lead", "LeadBoard", "PlatformDashboard"] as const;
+
+export const platformApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    platformDashboard: build.query<PlatformDashboard, void>({
+      query: () => "/admin/dashboard",
+      transformResponse: unwrap<PlatformDashboard>,
+      providesTags: ["PlatformDashboard"],
+    }),
+
+    leads: build.query<Paginated<Lead>, ListParams & { stage?: LeadStage }>({
+      query: (params) => ({ url: "/admin/leads", params: cleanParams(params) }),
+      transformResponse: unwrapPage<Lead>,
+      providesTags: ["Lead"],
+    }),
+    leadBoard: build.query<BoardColumn[], { q?: string }>({
+      query: (params) => ({ url: "/admin/leads/board", params: cleanParams(params) }),
+      transformResponse: unwrap<BoardColumn[]>,
+      providesTags: ["LeadBoard"],
+    }),
+    lead: build.query<Lead, string>({
+      query: (id) => `/admin/leads/${id}`,
+      transformResponse: unwrap<Lead>,
+      providesTags: (_r, _e, id) => [{ type: "Lead", id }],
+    }),
+    changeLeadStage: build.mutation<Lead, ChangeStageInput>({
+      query: ({ id, ...body }) => ({ url: `/admin/leads/${id}/stage`, method: "PATCH", body }),
+      transformResponse: unwrap<Lead>,
+      invalidatesTags: [...LEAD_TAGS],
+    }),
+    updateLead: build.mutation<Lead, { id: string; internalNotes?: string; demo?: LeadDemo }>({
+      query: ({ id, ...body }) => ({ url: `/admin/leads/${id}`, method: "PATCH", body }),
+      transformResponse: unwrap<Lead>,
+      invalidatesTags: [...LEAD_TAGS],
+    }),
+    addLeadActivity: build.mutation<
+      Lead,
+      { id: string; type: "note" | "call" | "email" | "meeting"; note: string }
+    >({
+      query: ({ id, ...body }) => ({ url: `/admin/leads/${id}/activities`, method: "POST", body }),
+      transformResponse: unwrap<Lead>,
+      invalidatesTags: (_r, _e, { id }) => [{ type: "Lead", id }],
+    }),
+    provisionLead: build.mutation<ProvisionResult, ProvisionInput>({
+      query: ({ id, ...body }) => ({ url: `/admin/leads/${id}/provision`, method: "POST", body }),
+      transformResponse: unwrap<ProvisionResult>,
+      invalidatesTags: [...LEAD_TAGS, "PlatformTenant"],
+    }),
+
+    platformTenants: build.query<Paginated<PlatformTenant>, ListParams & { status?: TenantStatus }>({
+      query: (params) => ({ url: "/admin/tenants", params: cleanParams(params) }),
+      transformResponse: unwrapPage<PlatformTenant>,
+      providesTags: ["PlatformTenant"],
+    }),
+    changeTenantStatus: build.mutation<
+      PlatformTenant,
+      { id: string; status: TenantStatus; reason?: string; publicAccessEnabled?: boolean }
+    >({
+      query: ({ id, ...body }) => ({ url: `/admin/tenants/${id}/status`, method: "PATCH", body }),
+      transformResponse: unwrap<PlatformTenant>,
+      invalidatesTags: ["PlatformTenant", "PlatformDashboard"],
+    }),
+    rotateTenantKey: build.mutation<{ keyId: string; token: string }, { id: string; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `/admin/tenants/${id}/keys/rotate`,
+        method: "POST",
+        body: { reason },
+      }),
+      transformResponse: unwrap<{ keyId: string; token: string }>,
+    }),
+  }),
+});
+
+export const {
+  usePlatformDashboardQuery,
+  useLeadsQuery,
+  useLeadBoardQuery,
+  useLeadQuery,
+  useChangeLeadStageMutation,
+  useUpdateLeadMutation,
+  useAddLeadActivityMutation,
+  useProvisionLeadMutation,
+  usePlatformTenantsQuery,
+  useChangeTenantStatusMutation,
+  useRotateTenantKeyMutation,
+} = platformApi;
