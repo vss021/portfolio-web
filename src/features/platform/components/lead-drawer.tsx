@@ -1,4 +1,4 @@
-import { ChevronDown, History, Mail, Phone, Rocket, StickyNote } from "lucide-react";
+import { ChevronDown, History, Rocket, StickyNote } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { DetailPanel } from "@/shared/components/detail-panel";
@@ -66,42 +66,32 @@ export const LeadDrawer = ({ leadId, onClose, onMove, onProvision }: LeadDrawerP
             {lead.flags.includes("possible_duplicate") && <Badge variant="outline">Possible duplicate</Badge>}
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {lead.stage === "approved" && (
-              <Button onClick={() => onProvision(lead)}>
-                <Rocket /> Provision workspace
-              </Button>
-            )}
-            {targets.length > 0 && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant={lead.stage === "approved" ? "outline" : "default"}>
-                    Move to <ChevronDown />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuLabel>Allowed next stages</DropdownMenuLabel>
-                  {targets.map((to) => (
-                    <DropdownMenuItem key={to} onSelect={() => onMove(lead, to)}>
-                      {isResume(lead, to) ? `Resume → ${STAGES[to].label}` : STAGES[to].label}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-            <Button variant="outline" asChild>
-              <a href={`mailto:${lead.email}`}>
-                <Mail /> Email
-              </a>
-            </Button>
-            {lead.phone && (
-              <Button variant="outline" asChild>
-                <a href={`tel:${lead.phone}`}>
-                  <Phone /> Call
-                </a>
-              </Button>
-            )}
-          </div>
+          {(lead.stage === "approved" || targets.length > 0) && (
+            <div className="flex flex-wrap gap-2">
+              {lead.stage === "approved" && (
+                <Button onClick={() => onProvision(lead)}>
+                  <Rocket /> Provision workspace
+                </Button>
+              )}
+              {targets.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant={lead.stage === "approved" ? "outline" : "default"}>
+                      Move to <ChevronDown />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuLabel>Allowed next stages</DropdownMenuLabel>
+                    {targets.map((to) => (
+                      <DropdownMenuItem key={to} onSelect={() => onMove(lead, to)}>
+                        {isResume(lead, to) ? `Resume → ${STAGES[to].label}` : STAGES[to].label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
+          )}
 
           <section className="grid gap-2">
             <h3 className="text-sm font-semibold">Request</h3>
