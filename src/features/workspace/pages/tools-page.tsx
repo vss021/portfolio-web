@@ -1,11 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { z } from "zod";
 
 import { getErrorMessage } from "@/shared/api/errors";
+import { DetailPanel } from "@/shared/components/detail-panel";
 import { DiscardChangesDialog, EditableFieldset, EditActions } from "@/shared/components/edit-mode";
 import { FileInput } from "@/shared/components/file-input";
 import { FormField } from "@/shared/components/form-field";
@@ -15,7 +16,6 @@ import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { toFormData } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 
 import {
@@ -51,6 +51,7 @@ const ToolDialog = ({ tool, open, onClose }: { tool?: Tool; open: boolean; onClo
   // Existing tools open read-only ("Edit" unlocks them); a new tool is a create form.
   const mode = useEditMode({ dirty, onDiscard: tool ? restore : onClose, startEditing: !tool });
   const { reset: resetMode } = mode;
+  const formId = useId();
 
   useEffect(() => {
     if (open) {
@@ -79,12 +80,25 @@ const ToolDialog = ({ tool, open, onClose }: { tool?: Tool; open: boolean; onClo
   });
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && mode.guard(onClose)}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{!tool ? "Add tool" : mode.editing ? "Edit tool" : "Tool details"}</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate>
+    <>
+      <DetailPanel
+        open={open}
+        onBack={() => mode.guard(onClose)}
+        title={!tool ? "Add tool" : mode.editing ? "Edit tool" : "Tool details"}
+        footer={
+          <EditActions
+            editing={mode.editing}
+            dirty={dirty}
+            saving={createState.isLoading || updateState.isLoading}
+            onEdit={mode.edit}
+            onCancel={mode.cancel}
+            saveLabel={tool ? "Save changes" : "Add tool"}
+            form={formId}
+            alwaysShowSave={!tool}
+          />
+        }
+      >
+        <form id={formId} onSubmit={(e) => void onSubmit(e)} noValidate>
           <EditableFieldset editing={mode.editing} className="grid gap-4">
             <FormField label="Name" htmlFor="name" required error={errors.name?.message}>
               <Input id="name" placeholder="e.g. VS Code" {...register("name")} />
@@ -103,22 +117,10 @@ const ToolDialog = ({ tool, open, onClose }: { tool?: Tool; open: boolean; onClo
               readOnly={!mode.editing}
             />
           </EditableFieldset>
-          <DialogFooter>
-            <EditActions
-              editing={mode.editing}
-              dirty={dirty}
-              saving={createState.isLoading || updateState.isLoading}
-              onEdit={mode.edit}
-              onCancel={mode.cancel}
-              onClose={onClose}
-              saveLabel={tool ? "Save changes" : "Add tool"}
-              alwaysShowSave={!tool}
-            />
-          </DialogFooter>
         </form>
-      </DialogContent>
+      </DetailPanel>
       <DiscardChangesDialog {...mode.discardDialog} />
-    </Dialog>
+    </>
   );
 };
 

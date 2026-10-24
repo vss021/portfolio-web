@@ -1,11 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { z } from "zod";
 
 import { getErrorMessage } from "@/shared/api/errors";
+import { DetailPanel } from "@/shared/components/detail-panel";
 import { DiscardChangesDialog, EditableFieldset, EditActions } from "@/shared/components/edit-mode";
 import { FileInput } from "@/shared/components/file-input";
 import { FormField } from "@/shared/components/form-field";
@@ -15,7 +16,6 @@ import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { toFormData } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { Progress } from "@/shared/ui/misc";
 
@@ -57,6 +57,7 @@ const SkillDialog = ({ skill, open, onClose }: { skill?: Skill; open: boolean; o
   // Existing skills open read-only ("Edit" unlocks them); a new skill is a create form.
   const mode = useEditMode({ dirty, onDiscard: skill ? restore : onClose, startEditing: !skill });
   const { reset: resetMode } = mode;
+  const formId = useId();
 
   useEffect(() => {
     if (open) {
@@ -85,12 +86,25 @@ const SkillDialog = ({ skill, open, onClose }: { skill?: Skill; open: boolean; o
   });
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && mode.guard(onClose)}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{!skill ? "Add skill" : mode.editing ? "Edit skill" : "Skill details"}</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate>
+    <>
+      <DetailPanel
+        open={open}
+        onBack={() => mode.guard(onClose)}
+        title={!skill ? "Add skill" : mode.editing ? "Edit skill" : "Skill details"}
+        footer={
+          <EditActions
+            editing={mode.editing}
+            dirty={dirty}
+            saving={createState.isLoading || updateState.isLoading}
+            onEdit={mode.edit}
+            onCancel={mode.cancel}
+            saveLabel={skill ? "Save changes" : "Add skill"}
+            form={formId}
+            alwaysShowSave={!skill}
+          />
+        }
+      >
+        <form id={formId} onSubmit={(e) => void onSubmit(e)} noValidate>
           <EditableFieldset editing={mode.editing} className="grid gap-4">
             <FormField label="Skill" htmlFor="title" required error={errors.title?.message}>
               <Input id="title" placeholder="e.g. TypeScript" {...register("title")} />
@@ -112,22 +126,10 @@ const SkillDialog = ({ skill, open, onClose }: { skill?: Skill; open: boolean; o
               readOnly={!mode.editing}
             />
           </EditableFieldset>
-          <DialogFooter>
-            <EditActions
-              editing={mode.editing}
-              dirty={dirty}
-              saving={createState.isLoading || updateState.isLoading}
-              onEdit={mode.edit}
-              onCancel={mode.cancel}
-              onClose={onClose}
-              saveLabel={skill ? "Save changes" : "Add skill"}
-              alwaysShowSave={!skill}
-            />
-          </DialogFooter>
         </form>
-      </DialogContent>
+      </DetailPanel>
       <DiscardChangesDialog {...mode.discardDialog} />
-    </Dialog>
+    </>
   );
 };
 

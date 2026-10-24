@@ -2,6 +2,7 @@ import {
   ArrowRight,
   CalendarClock,
   ChevronDown,
+  History,
   Mail,
   MessageSquare,
   Phone,
@@ -14,6 +15,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 
 import { getErrorMessage } from "@/shared/api/errors";
+import { DetailPanel } from "@/shared/components/detail-panel";
 import { DiscardChangesDialog, EditActions } from "@/shared/components/edit-mode";
 import { ErrorState, LoadingState } from "@/shared/components/states";
 import { useEditMode } from "@/shared/hooks/use-edit-mode";
@@ -27,9 +29,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
-import { Separator } from "@/shared/ui/misc";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { Textarea } from "@/shared/ui/textarea";
 
 import {
@@ -161,7 +162,7 @@ const InternalNotes = ({ lead }: { lead: Lead }) => {
   return (
     <section className="grid gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Internal notes</h3>
+        <p className="text-sm text-muted-foreground">Private to the platform team.</p>
         <form
           id={`notes-${lead._id}`}
           onSubmit={(e) => {
@@ -199,135 +200,141 @@ const InternalNotes = ({ lead }: { lead: Lead }) => {
   );
 };
 
-/** Lead detail side panel: request, demo, actions, notes and full activity history. */
+/** Lead details (right-side panel, back arrow): request, demo, actions, notes and full activity history. */
 export const LeadDrawer = ({ leadId, onClose, onMove, onProvision }: LeadDrawerProps) => {
   const { data: lead, isLoading, error, refetch } = useLeadQuery(leadId ?? "", { skip: !leadId });
   const targets = lead ? allowedTargets(lead).filter((t) => t !== "completed") : [];
 
   return (
-    <Sheet open={Boolean(leadId)} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="sm:max-w-xl">
-        {isLoading || !lead ? (
-          error ? (
-            <ErrorState error={error} onRetry={() => void refetch()} />
-          ) : (
-            <LoadingState />
-          )
+    <DetailPanel
+      open={Boolean(leadId)}
+      onBack={onClose}
+      backLabel="Back to onboarding"
+      title={lead?.name ?? "Lead details"}
+      description={lead && [lead.portfolioName, lead.profession].filter(Boolean).join(" · ")}
+    >
+      {isLoading || !lead ? (
+        error ? (
+          <ErrorState error={error} onRetry={() => void refetch()} />
         ) : (
-          <>
-            <SheetHeader>
-              <div className="flex flex-wrap items-center gap-2">
-                <StageBadge stage={lead.stage} />
-                {lead.flags.includes("possible_duplicate") && (
-                  <Badge variant="outline">Possible duplicate</Badge>
-                )}
-              </div>
-              <SheetTitle className="text-xl">{lead.name}</SheetTitle>
-              <SheetDescription>
-                {lead.portfolioName}
-                {lead.profession && ` · ${lead.profession}`}
-              </SheetDescription>
-            </SheetHeader>
+          <LoadingState />
+        )
+      ) : (
+        <div className="grid gap-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <StageBadge stage={lead.stage} />
+            {lead.flags.includes("possible_duplicate") && <Badge variant="outline">Possible duplicate</Badge>}
+          </div>
 
-            <div className="flex flex-wrap gap-2">
-              {lead.stage === "approved" && (
-                <Button onClick={() => onProvision(lead)}>
-                  <Rocket /> Provision workspace
-                </Button>
-              )}
-              {targets.length > 0 && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant={lead.stage === "approved" ? "outline" : "default"}>
-                      Move to <ChevronDown />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuLabel>Allowed next stages</DropdownMenuLabel>
-                    {targets.map((to) => (
-                      <DropdownMenuItem key={to} onSelect={() => onMove(lead, to)}>
-                        {isResume(lead, to) ? `Resume → ${STAGES[to].label}` : STAGES[to].label}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
+          <div className="flex flex-wrap gap-2">
+            {lead.stage === "approved" && (
+              <Button onClick={() => onProvision(lead)}>
+                <Rocket /> Provision workspace
+              </Button>
+            )}
+            {targets.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant={lead.stage === "approved" ? "outline" : "default"}>
+                    Move to <ChevronDown />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuLabel>Allowed next stages</DropdownMenuLabel>
+                  {targets.map((to) => (
+                    <DropdownMenuItem key={to} onSelect={() => onMove(lead, to)}>
+                      {isResume(lead, to) ? `Resume → ${STAGES[to].label}` : STAGES[to].label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <Button variant="outline" asChild>
+              <a href={`mailto:${lead.email}`}>
+                <Mail /> Email
+              </a>
+            </Button>
+            {lead.phone && (
               <Button variant="outline" asChild>
-                <a href={`mailto:${lead.email}`}>
-                  <Mail /> Email
+                <a href={`tel:${lead.phone}`}>
+                  <Phone /> Call
                 </a>
               </Button>
-              {lead.phone && (
-                <Button variant="outline" asChild>
-                  <a href={`tel:${lead.phone}`}>
-                    <Phone /> Call
-                  </a>
-                </Button>
-              )}
-            </div>
+            )}
+          </div>
 
+          <section className="grid gap-2">
+            <h3 className="text-sm font-semibold">Request</h3>
+            <Detail label="Email">{lead.email}</Detail>
+            <Detail label="Phone">{lead.phone}</Detail>
+            <Detail label="Preferred demo">
+              {lead.preferredDemoAt
+                ? `${formatDateTime(lead.preferredDemoAt)} (${lead.timezone ?? "?"})`
+                : undefined}
+            </Detail>
+            <Detail label="Message">
+              {lead.message && <span className="whitespace-pre-line">{lead.message}</span>}
+            </Detail>
+            <Detail label="Requested">{formatDateTime(lead.createdAt)}</Detail>
+            <Detail label="Consent">v{lead.consentVersion}</Detail>
+          </section>
+
+          {(lead.demo?.scheduledAt ?? lead.demo?.status) && (
             <section className="grid gap-2">
-              <h3 className="text-sm font-semibold">Request</h3>
-              <Detail label="Email">{lead.email}</Detail>
-              <Detail label="Phone">{lead.phone}</Detail>
-              <Detail label="Preferred demo">
-                {lead.preferredDemoAt
-                  ? `${formatDateTime(lead.preferredDemoAt)} (${lead.timezone ?? "?"})`
-                  : undefined}
+              <h3 className="text-sm font-semibold">Demo</h3>
+              <Detail label="Status">{lead.demo?.status && DEMO_STATUS_LABEL[lead.demo.status]}</Detail>
+              <Detail label="When">{lead.demo?.scheduledAt && formatDateTime(lead.demo.scheduledAt)}</Detail>
+              <Detail label="Meeting">
+                {lead.demo?.meetingUrl && (
+                  <a href={lead.demo.meetingUrl} target="_blank" rel="noreferrer" className="underline">
+                    Join link
+                  </a>
+                )}
               </Detail>
-              <Detail label="Message">
-                {lead.message && <span className="whitespace-pre-line">{lead.message}</span>}
-              </Detail>
-              <Detail label="Requested">{formatDateTime(lead.createdAt)}</Detail>
-              <Detail label="Consent">v{lead.consentVersion}</Detail>
+              <Detail label="Outcome">{lead.demo?.outcome}</Detail>
             </section>
+          )}
 
-            {(lead.demo?.scheduledAt ?? lead.demo?.status) && (
-              <section className="grid gap-2">
-                <h3 className="text-sm font-semibold">Demo</h3>
-                <Detail label="Status">{lead.demo?.status && DEMO_STATUS_LABEL[lead.demo.status]}</Detail>
-                <Detail label="When">
-                  {lead.demo?.scheduledAt && formatDateTime(lead.demo.scheduledAt)}
-                </Detail>
-                <Detail label="Meeting">
-                  {lead.demo?.meetingUrl && (
-                    <a href={lead.demo.meetingUrl} target="_blank" rel="noreferrer" className="underline">
-                      Join link
-                    </a>
-                  )}
-                </Detail>
-                <Detail label="Outcome">{lead.demo?.outcome}</Detail>
-              </section>
-            )}
+          {lead.closedReason && (
+            <section className="rounded-md border bg-muted/40 p-3 text-sm">
+              <span className="font-medium">Reason: </span>
+              {lead.closedReason}
+            </section>
+          )}
 
-            {lead.closedReason && (
-              <section className="rounded-md border bg-muted/40 p-3 text-sm">
-                <span className="font-medium">Reason: </span>
-                {lead.closedReason}
-              </section>
-            )}
+          {lead.tenantId && (
+            <section className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
+              Workspace provisioned {formatRelative(lead.provisionedAt)}. Manage it on the Tenants page.
+            </section>
+          )}
 
-            {lead.tenantId && (
-              <section className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
-                Workspace provisioned {formatRelative(lead.provisionedAt)}. Manage it on the Tenants page.
-              </section>
-            )}
-
-            <Separator />
-            <InternalNotes lead={lead} />
-
-            <section className="grid gap-3">
-              <h3 className="text-sm font-semibold">Activity</h3>
+          <Tabs defaultValue="activity" className="grid gap-4">
+            <TabsList className="w-full justify-start sm:w-fit">
+              <TabsTrigger value="activity" className="flex-1 sm:flex-none">
+                <History /> Activity
+                <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px]">
+                  {lead.activities?.length ?? 0}
+                </Badge>
+              </TabsTrigger>
+              <TabsTrigger value="notes" className="flex-1 sm:flex-none">
+                <StickyNote /> Notes
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="activity" className="mt-0 grid gap-3">
               <ActivityComposer leadId={lead._id} />
               <ol className="mt-2">
                 {(lead.activities ?? []).map((a) => (
                   <ActivityItem key={a._id} activity={a} />
                 ))}
               </ol>
-            </section>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
+            </TabsContent>
+            {/* Kept mounted so switching tabs never drops unsaved note edits. */}
+            <TabsContent value="notes" forceMount className="mt-0 data-[state=inactive]:hidden">
+              <InternalNotes lead={lead} />
+            </TabsContent>
+          </Tabs>
+        </div>
+      )}
+    </DetailPanel>
   );
 };

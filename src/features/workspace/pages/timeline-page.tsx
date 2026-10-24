@@ -1,11 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { z } from "zod";
 
 import { getErrorMessage } from "@/shared/api/errors";
+import { DetailPanel } from "@/shared/components/detail-panel";
 import { DiscardChangesDialog, EditableFieldset, EditActions } from "@/shared/components/edit-mode";
 import { FormField } from "@/shared/components/form-field";
 import { PageHeader } from "@/shared/components/page-header";
@@ -13,7 +14,6 @@ import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states
 import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
 
@@ -57,6 +57,7 @@ const TimelineDialog = ({ item, open, onClose }: { item?: Timeline; open: boolea
   // Existing entries open read-only ("Edit" unlocks them); a new entry is a create form.
   const mode = useEditMode({ dirty: isDirty, onDiscard: item ? restore : onClose, startEditing: !item });
   const { reset: resetMode } = mode;
+  const formId = useId();
 
   useEffect(() => {
     if (open) {
@@ -78,12 +79,25 @@ const TimelineDialog = ({ item, open, onClose }: { item?: Timeline; open: boolea
   });
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && mode.guard(onClose)}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{!item ? "Add entry" : mode.editing ? "Edit entry" : "Entry details"}</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate>
+    <>
+      <DetailPanel
+        open={open}
+        onBack={() => mode.guard(onClose)}
+        title={!item ? "Add entry" : mode.editing ? "Edit entry" : "Entry details"}
+        footer={
+          <EditActions
+            editing={mode.editing}
+            dirty={isDirty}
+            saving={createState.isLoading || updateState.isLoading}
+            onEdit={mode.edit}
+            onCancel={mode.cancel}
+            saveLabel={item ? "Save changes" : "Add entry"}
+            form={formId}
+            alwaysShowSave={!item}
+          />
+        }
+      >
+        <form id={formId} onSubmit={(e) => void onSubmit(e)} noValidate>
           <EditableFieldset editing={mode.editing} className="grid gap-4">
             <FormField label="Title" htmlFor="title" required error={errors.title?.message}>
               <Input id="title" placeholder="e.g. Senior Developer at Acme" {...register("title")} />
@@ -100,22 +114,10 @@ const TimelineDialog = ({ item, open, onClose }: { item?: Timeline; open: boolea
               <Textarea id="description" rows={4} {...register("description")} />
             </FormField>
           </EditableFieldset>
-          <DialogFooter>
-            <EditActions
-              editing={mode.editing}
-              dirty={isDirty}
-              saving={createState.isLoading || updateState.isLoading}
-              onEdit={mode.edit}
-              onCancel={mode.cancel}
-              onClose={onClose}
-              saveLabel={item ? "Save changes" : "Add entry"}
-              alwaysShowSave={!item}
-            />
-          </DialogFooter>
         </form>
-      </DialogContent>
+      </DetailPanel>
       <DiscardChangesDialog {...mode.discardDialog} />
-    </Dialog>
+    </>
   );
 };
 

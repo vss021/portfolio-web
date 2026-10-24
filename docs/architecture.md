@@ -126,13 +126,21 @@ Saved data is shown read-only first. The user must choose to edit it, and leavin
   - Dropping an approved lead on _Completed_ opens `ProvisionDialog`.
   - Keyboard: Enter opens a card, Space starts a keyboard drag.
 - **Table** (`lead-table.tsx`): sortable columns, stage filter, search and pagination. _+N more_ in a board column jumps to the table filtered to that stage.
-- **Drawer** (`lead-drawer.tsx`):
+- **Lead details** (`lead-drawer.tsx`, a `DetailPanel`):
   - request details and demo info;
   - the "Move to…" menu, listing allowed stages only;
   - provisioning;
-  - internal notes;
-  - activity logging (note, call, email, meeting) and the full timeline.
-- **URL state**: `?view=table&stage=demo&lead=<id>` is kept in the URL, so views are shareable and survive reloads, and the back button closes the drawer.
+  - **Activity** and **Notes** tabs. Activity holds logging (note, call, email, meeting) and the full timeline. Notes holds the internal notes and stays mounted, so switching tabs keeps unsaved edits.
+- **URL state**: `?view=table&stage=demo&lead=<id>` is kept in the URL, so views are shareable and survive reloads, and the browser back button closes the details panel.
+
+### Detail panels
+
+Every "details" view uses `shared/components/detail-panel.tsx`:
+
+- **Layout**: it slides in from the right over half the screen (full width on phones). It has a **‹ back** button at the top left and no corner X, the content scrolls, and an optional footer stays at the bottom.
+- **Closing**: back, Esc and clicking the dimmed page all call `onBack`, which can ask first when there are unsaved edits.
+- **Used by**: lead details, and the Skill, Timeline and Tool panels (their footer holds the edit actions).
+- **Not used by**: confirmations and one-step actions (stage change, provisioning, tenant status, key rotation), which stay centered dialogs.
 - **Provisioning result**: the temporary password and publishable key are shown **once** with copy buttons, and the dialog can't be dismissed by clicking outside.
 
 ## Settings and panel preferences
