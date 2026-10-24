@@ -11,7 +11,7 @@ One app serves three audiences:
 | `/login`, `/password/*` | Everyone with an account                                       | –              | `/auth/*`                                                 |
 | `/dashboard/*`          | **Client Admin** (own portfolio) or **Super Admin** (platform) | session cookie | `/client/*` or `/admin/*`                                 |
 
-`/dashboard` is a single shell: the sidebar, the landing page and every route are chosen by the **permissions** returned from `/auth/me`. A Super Admin sees _Platform → Overview, Onboarding, Tenants_; a Client Admin sees _Portfolio → Overview, Profile, Projects, Skills, Timeline, Tools, Messages_. The API enforces the same permissions independently; hiding UI is never the security boundary.
+`/dashboard` is a single shell: the sidebar, the landing page and every route are chosen by the **permissions** returned from `/auth/me`. A Super Admin sees _Platform → Overview, Onboarding, Tenants_; a Client Admin sees _Portfolio → Overview, Profile, Projects, Skills, Timeline, Tools, Messages_. Both see _Settings → My profile, Panel_. The API enforces the same permissions independently; hiding UI is never the security boundary.
 
 ## Folder structure
 
@@ -28,16 +28,18 @@ src/
 │   ├── layouts/             PublicLayout (portfolio), DashboardLayout (sidebar, user menu, tenant banner)
 │   └── pages/               DashboardHome (role-based landing), NotFound
 ├── features/                One folder per feature; public API = index.ts
-│   ├── auth/                Session (`useSession`, `can()`), login, password pages, account page
+│   ├── auth/                Session (`useSession`, `can()`), login, password pages
 │   ├── portfolio/           Public site: sections, project page, footer, `config/personal.ts`
 │   ├── booking/             `/booking` demo request form
 │   ├── workspace/           Client Admin: overview, profile, projects, skills, timeline, tools, messages
-│   └── platform/            Super Admin: overview, onboarding (kanban + table + drawer), tenants
+│   ├── platform/            Super Admin: overview, onboarding (kanban + table + drawer), tenants
+│   ├── preferences/         Applies and saves panel preferences (provider used by the dashboard shell)
+│   └── settings/            Both roles: My profile (details, email, password) and Panel settings pages
 └── shared/                  No feature knowledge
     ├── api/                 `baseApi` (cookies) + `publicApi` (key, no cookies), error helpers
     ├── components/          PageHeader, states (Loading/Empty/Error/Forbidden), FormField, FileInput,
-    │                        ConfirmDialog, PaginationBar, CopyField, ThemeProvider
-    ├── config/              env (Zod-validated VITE_ vars), permissions (mirrors the backend)
+    │                        ConfirmDialog, PaginationBar, CopyField, ThemeProvider, OptionGroup, UserAvatar
+    ├── config/              env (Zod-validated VITE_ vars), permissions and panel preferences (mirror the backend)
     ├── hooks/               useDebounce, useTheme
     ├── lib/                 cn, slugify, toFormData, clipboard, date formatting
     ├── types/               API envelope types
@@ -108,6 +110,30 @@ The pattern is `react-hook-form` + `zodResolver(schema)`, with schemas mirroring
   - activity logging (note, call, email, meeting) and the full timeline.
 - **URL state**: `?view=table&stage=demo&lead=<id>` is kept in the URL, so views are shareable and survive reloads, and the back button closes the drawer.
 - **Provisioning result**: the temporary password and publishable key are shown **once** with copy buttons, and the dialog can't be dismissed by clicking outside.
+
+## Settings and panel preferences
+
+`/dashboard/settings/profile` and `/dashboard/settings/panel` work for both roles and call `/account/*` (only ever the signed-in user's own account).
+
+- **My profile**:
+  - name, job title, phone, time zone and bio;
+  - a separate card for the sign-in email, which asks for the current password;
+  - the password card.
+  - The old `/dashboard/account` URL redirects here.
+- **Panel settings** are stored per user on the server, so they follow the user to every device:
+  - theme, accent colour, corner radius, text size;
+  - density (compact cards and table rows), sidebar expanded or icon-only, start page after sign-in;
+  - 12/24-hour clock and reduced motion.
+- **How they apply**:
+  1. `PanelPreferencesProvider` (`features/preferences`) wraps the dashboard shell and reads `user.preferences` from `/auth/me`.
+  2. It sets `data-accent`, `data-density`, `data-radius`, `data-font-size` and `data-motion` on `<html>`. `index.css` maps those to CSS variables (`--primary`, `--radius`, `--card-pad`, `--row-h`, root font size).
+  3. The theme goes through `ThemeProvider`; dates use the profile time zone and clock via `configureDateDisplay`.
+  4. Leaving the dashboard removes the attributes, so the public site keeps its own look.
+- **Live preview**:
+  - The Panel page applies unsaved choices across the whole dashboard (`setPreview`).
+  - Save persists only the changed keys. Discard, or leaving the page, reverts.
+  - The header's sidebar toggle and the user menu's theme toggle save immediately (optimistic cache update, rolled back on error).
+- **Code splitting**: `features/preferences` is separate from `features/settings`, so the shell loads only the small provider and the settings pages stay lazy.
 
 ## Adding a page
 

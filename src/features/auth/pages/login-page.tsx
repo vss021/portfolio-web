@@ -22,8 +22,11 @@ type Values = z.infer<typeof schema>;
 export const LoginPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const next = (location.state as { from?: string } | null)?.from ?? "/dashboard";
-  const { isAuthenticated, isLoading } = useSession();
+  const from = (location.state as { from?: string } | null)?.from;
+  // Where a deep link was headed, else the landing page chosen in panel settings.
+  const destination = (landingPage?: string) =>
+    from ?? (landingPage?.startsWith("/dashboard") ? landingPage : "/dashboard");
+  const { isAuthenticated, isLoading, user } = useSession();
   const [login, { isLoading: submitting, error }] = useLoginMutation();
 
   const {
@@ -33,12 +36,12 @@ export const LoginPage = () => {
   } = useForm<Values>({ resolver: zodResolver(schema) });
 
   if (isLoading) return <LoadingState className="min-h-screen" />;
-  if (isAuthenticated) return <Navigate to={next} replace />;
+  if (isAuthenticated) return <Navigate to={destination(user?.preferences.landingPage)} replace />;
 
   const onSubmit = handleSubmit(async (values) => {
     await login(values)
       .unwrap()
-      .then(() => navigate(next, { replace: true }))
+      .then((signedIn) => navigate(destination(signedIn.preferences.landingPage), { replace: true }))
       .catch(() => undefined); // shown below from `error`
   });
 

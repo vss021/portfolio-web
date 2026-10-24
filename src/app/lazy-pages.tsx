@@ -14,6 +14,7 @@ const platform = () => import("@/features/platform");
 const workspace = () => import("@/features/workspace");
 
 const booking = () => import("@/features/booking");
+const settings = () => import("@/features/settings");
 
 export const BookingPage = page(booking, "BookingPage");
 export const PrivacyPage = page(booking, "PrivacyPage");
@@ -30,3 +31,7 @@ export const SkillsPage = page(workspace, "SkillsPage");
 export const TimelinePage = page(workspace, "TimelinePage");
 export const ToolsPage = page(workspace, "ToolsPage");
 export const MessagesPage = page(workspace, "MessagesPage");
+
+export const ProfileSettingsPage = page(settings, "ProfileSettingsPage");
+/** Takes props (start-page options), so it keeps its own type instead of going through `page()`. */
+export const PanelSettingsPage = lazy(() => settings().then((m) => ({ default: m.PanelSettingsPage })));

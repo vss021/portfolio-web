@@ -10,5 +10,5 @@ export const DashboardHome = () => {
   const { can } = useSession();
   if (can(PERMISSIONS.PLATFORM_DASHBOARD_READ)) return <PlatformOverviewPage />;
   if (can(PERMISSIONS.TENANT_DASHBOARD_READ)) return <WorkspaceOverviewPage />;
-  return <Navigate to="/dashboard/account" replace />;
+  return <Navigate to="/dashboard/settings/profile" replace />;
 };

@@ -1,18 +1,51 @@
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+interface DateDisplay {
+  timeZone?: string | undefined;
+  hourCycle?: "auto" | "h12" | "h24" | undefined;
+}
+
+let display: DateDisplay = {};
+
+const build = ({ timeZone, hourCycle }: DateDisplay) => {
+  const base: Intl.DateTimeFormatOptions = {
+    timeZone,
+    ...(hourCycle === "h12" && { hourCycle: "h12" }),
+    ...(hourCycle === "h24" && { hourCycle: "h23" }),
+  };
+  return {
+    date: new Intl.DateTimeFormat(undefined, { ...base, dateStyle: "medium" }),
+    dateTime: new Intl.DateTimeFormat(undefined, { ...base, dateStyle: "medium", timeStyle: "short" }),
+  };
+};
+
+let formats = build(display);
 const relativeFormat = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+
+/**
+ * Display time zone and 12/24-hour clock for every formatted date (from the
+ * user's profile and panel preferences). Invalid zones fall back to the device.
+ */
+export const configureDateDisplay = (next: DateDisplay): void => {
+  if (next.timeZone === display.timeZone && next.hourCycle === display.hourCycle) return;
+  try {
+    formats = build(next);
+    display = next;
+  } catch {
+    formats = build({ hourCycle: next.hourCycle });
+    display = { hourCycle: next.hourCycle };
+  }
+};
 
 const toDate = (value: string | Date | undefined | null): Date | undefined =>
   value ? (value instanceof Date ? value : new Date(value)) : undefined;
 
 export const formatDate = (value: string | Date | undefined | null): string => {
   const date = toDate(value);
-  return date ? dateFormat.format(date) : "—";
+  return date ? formats.date.format(date) : "—";
 };
 
 export const formatDateTime = (value: string | Date | undefined | null): string => {
   const date = toDate(value);
-  return date ? dateTimeFormat.format(date) : "—";
+  return date ? formats.dateTime.format(date) : "—";
 };
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -44,3 +77,12 @@ export const toDateTimeLocal = (value: string | Date | undefined | null): string
 };
 
 export const userTimezone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** Every IANA zone the browser knows (falls back to the device zone on old browsers). */
+export const supportedTimeZones = (): string[] => {
+  try {
+    return Intl.supportedValuesOf("timeZone");
+  } catch {
+    return [userTimezone()];
+  }
+};

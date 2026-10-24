@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 
-import { AccountPage, ForgotPasswordPage, LoginPage, ResetPasswordPage } from "@/features/auth";
+import { ForgotPasswordPage, LoginPage, ResetPasswordPage } from "@/features/auth";
 import { HomePage, ProjectPage } from "@/features/portfolio";
 import { LoadingState } from "@/shared/components/states";
 import { PERMISSIONS } from "@/shared/config/permissions";
@@ -15,6 +15,7 @@ import {
   OnboardingPage,
   PrivacyPage,
   ProfilePage,
+  ProfileSettingsPage,
   ProjectEditorPage,
   ProjectsPage,
   SkillsPage,
@@ -24,6 +25,7 @@ import {
 } from "./lazy-pages";
 import { DashboardHome } from "./pages/dashboard-home";
 import { NotFound } from "./pages/not-found";
+import { PanelSettingsRoute } from "./pages/panel-settings-route";
 
 const P = PERMISSIONS;
 
@@ -70,7 +72,12 @@ export const router = createBrowserRouter(
       ),
       children: [
         { index: true, element: <DashboardHome /> },
-        { path: "account", element: <AccountPage /> },
+
+        // Settings (every role)
+        { path: "settings", element: <Navigate to="/dashboard/settings/profile" replace /> },
+        { path: "settings/profile", element: <ProfileSettingsPage /> },
+        { path: "settings/panel", element: <PanelSettingsRoute /> },
+        { path: "account", element: <Navigate to="/dashboard/settings/profile" replace /> },
 
         // Super Admin
         {

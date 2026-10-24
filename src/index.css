@@ -61,6 +61,97 @@
   }
 }
 
+/*
+ * Panel preferences (dashboard only). DashboardLayout sets these attributes
+ * on <html> from the user's saved settings; violet/medium/default/comfortable
+ * are the base tokens above, so they need no rule.
+ */
+@layer base {
+  :root {
+    --card-pad: 1.5rem;
+    --cell-pad: 1rem;
+    --row-h: 2.75rem;
+  }
+
+  html[data-accent="blue"] {
+    --primary: 221 83% 53%;
+    --ring: 221 83% 53%;
+  }
+  html.dark[data-accent="blue"] {
+    --primary: 217 91% 60%;
+    --ring: 217 91% 60%;
+  }
+  html[data-accent="emerald"] {
+    --primary: 160 84% 33%;
+    --ring: 160 84% 33%;
+  }
+  html.dark[data-accent="emerald"] {
+    --primary: 158 64% 45%;
+    --ring: 158 64% 45%;
+  }
+  html[data-accent="rose"] {
+    --primary: 347 77% 50%;
+    --ring: 347 77% 50%;
+  }
+  html.dark[data-accent="rose"] {
+    --primary: 350 89% 60%;
+    --ring: 350 89% 60%;
+  }
+  html[data-accent="amber"] {
+    --primary: 32 95% 40%;
+    --ring: 32 95% 40%;
+  }
+  html.dark[data-accent="amber"] {
+    --primary: 38 92% 50%;
+    --primary-foreground: 24 10% 8%;
+    --ring: 38 92% 50%;
+  }
+  html[data-accent="slate"] {
+    --primary: 215 25% 27%;
+    --ring: 215 25% 27%;
+  }
+  html.dark[data-accent="slate"] {
+    --primary: 214 32% 80%;
+    --primary-foreground: 222 47% 11%;
+    --ring: 214 32% 80%;
+  }
+
+  html[data-radius="none"] {
+    --radius: 0rem;
+  }
+  html[data-radius="small"] {
+    --radius: 0.375rem;
+  }
+  html[data-radius="large"] {
+    --radius: 1.125rem;
+  }
+
+  /* Every rem-based size (text, spacing, controls) scales with these. */
+  html[data-font-size="small"] {
+    font-size: 14px;
+  }
+  html[data-font-size="large"] {
+    font-size: 18px;
+  }
+
+  html[data-density="compact"] {
+    --card-pad: 1rem;
+    --cell-pad: 0.5rem 0.75rem;
+    --row-h: 2.25rem;
+  }
+
+  html[data-motion="reduce"] {
+    scroll-behavior: auto;
+  }
+  html[data-motion="reduce"] *,
+  html[data-motion="reduce"] *::before,
+  html[data-motion="reduce"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @layer base {
   * {
     @apply border-border;

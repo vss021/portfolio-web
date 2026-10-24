@@ -7,12 +7,15 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Mail,
-  Settings,
+  SlidersHorizontal,
   Sparkles,
+  UserCog,
   UserRound,
   Wrench,
 } from "lucide-react";
+import { useMemo } from "react";
 
+import { useSession } from "@/features/auth";
 import { type Permission, PERMISSIONS } from "@/shared/config/permissions";
 
 export interface NavItem {
@@ -79,6 +82,32 @@ export const NAVIGATION: NavSection[] = [
     ],
   },
   {
-    items: [{ to: "/dashboard/account", label: "Account", icon: Settings }],
+    title: "Settings",
+    items: [
+      { to: "/dashboard/settings/profile", label: "My profile", icon: UserCog },
+      { to: "/dashboard/settings/panel", label: "Panel", icon: SlidersHorizontal },
+    ],
   },
 ];
+
+/** The sections and items the signed-in user may see. */
+export const useNavigation = (): NavSection[] => {
+  const { can } = useSession();
+  return useMemo(
+    () =>
+      NAVIGATION.map((s) => ({
+        ...s,
+        items: s.items.filter((i) => !i.permission || can(i.permission)),
+      })).filter((s) => s.items.length),
+    [can],
+  );
+};
+
+/** Start-page choices for panel settings: every page this user can open. */
+export const useLandingOptions = () =>
+  useNavigation().flatMap((section) =>
+    section.items.map((item) => ({
+      value: item.to,
+      label: section.title ? `${section.title} · ${item.label}` : item.label,
+    })),
+  );

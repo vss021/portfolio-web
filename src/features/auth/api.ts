@@ -1,4 +1,5 @@
 import { baseApi, unwrap } from "@/shared/api/base-api";
+import type { PanelPreferences } from "@/shared/config/panel-preferences";
 import type { Permission, Role } from "@/shared/config/permissions";
 import type { ApiSuccess } from "@/shared/types/api";
 
@@ -9,6 +10,13 @@ export interface SessionUser {
   role: Role;
   tenantId: string | null;
   lastLoginAt: string | null;
+  phone: string | null;
+  jobTitle: string | null;
+  bio: string | null;
+  /** IANA zone used to display dashboard dates. */
+  timezone: string | null;
+  createdAt: string | null;
+  preferences: PanelPreferences;
 }
 
 export type TenantStatus = "provisioning" | "active" | "suspended" | "offboarding" | "archived";
