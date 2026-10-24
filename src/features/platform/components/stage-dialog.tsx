@@ -1,9 +1,11 @@
+import { Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 
 import { getErrorMessage } from "@/shared/api/errors";
+import { DateTimePicker } from "@/shared/components/date-time-picker";
 import { FormField } from "@/shared/components/form-field";
-import { toDateTimeLocal, userTimezone } from "@/shared/lib/format";
+import { userTimezone } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -43,7 +45,9 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
     if (lead && to) {
       setNote("");
       setReason("");
-      setScheduledAt(toDateTimeLocal(lead.demo?.scheduledAt ?? lead.preferredDemoAt));
+      // Start from the existing demo time, or the time the prospect asked for (if still ahead).
+      const initial = lead.demo?.scheduledAt ?? lead.preferredDemoAt;
+      setScheduledAt(initial && new Date(initial).getTime() > Date.now() ? initial : "");
       setMeetingUrl(lead.demo?.meetingUrl ?? "");
       setOutcome(lead.demo?.outcome ?? "");
       setError(undefined);
@@ -70,7 +74,7 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
         ...(note.trim() && { note: note.trim() }),
         ...(req.demoSchedule && {
           demo: {
-            scheduledAt: new Date(scheduledAt).toISOString(),
+            scheduledAt,
             timezone: userTimezone(),
             ...(meetingUrl.trim() && { meetingUrl: meetingUrl.trim() }),
           },
@@ -113,13 +117,16 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
                 label="Demo date & time"
                 htmlFor="scheduledAt"
                 required
-                hint={`Timezone: ${userTimezone()}`}
+                hint={`Choose a day, then a time slot (${userTimezone()}).`}
               >
-                <Input
+                <DateTimePicker
                   id="scheduledAt"
-                  type="datetime-local"
                   value={scheduledAt}
-                  onChange={(e) => setScheduledAt(e.target.value)}
+                  onChange={setScheduledAt}
+                  placeholder="Pick the demo date and time"
+                  startHour={8}
+                  endHour={21}
+                  leadMinutes={15}
                 />
               </FormField>
               <FormField label="Meeting link" htmlFor="meetingUrl">
@@ -147,6 +154,17 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
             <FormField label="Note (optional)" htmlFor="note">
               <Textarea id="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
             </FormField>
+          )}
+          {!resume && (to === "demo" || to === "approved") && (
+            <p className="flex items-start gap-2 rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
+              <Mail className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                {to === "demo"
+                  ? "An invitation with the date, time and meeting link is emailed to "
+                  : "An approval email is sent to "}
+                <span className="font-medium text-foreground">{lead.email}</span>.
+              </span>
+            </p>
           )}
           {error && (
             <p role="alert" className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">

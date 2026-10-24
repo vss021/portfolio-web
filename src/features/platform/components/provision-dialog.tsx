@@ -1,4 +1,4 @@
-import { AlertTriangle, PartyPopper } from "lucide-react";
+import { AlertTriangle, MailCheck, MailWarning, PartyPopper } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { getErrorMessage, getFieldErrors } from "@/shared/api/errors";
@@ -91,6 +91,26 @@ export const ProvisionDialog = ({ lead, onClose }: { lead: Lead | undefined; onC
                 Activate it from the Tenants page when their site is ready to go live.
               </DialogDescription>
             </DialogHeader>
+            {result.emailed ? (
+              <p className="flex items-start gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
+                <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                <span>
+                  Sign-in details and the dashboard link were emailed to{" "}
+                  <span className="font-medium">{result.credentials.email}</span>.
+                </span>
+              </p>
+            ) : (
+              <p
+                role="alert"
+                className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
+              >
+                <MailWarning className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                <span>
+                  The sign-in email could not be sent. Copy the details below and share them with the client
+                  securely.
+                </span>
+              </p>
+            )}
             <CredentialsPanel result={result} />
             <DialogFooter>
               <Button onClick={onClose}>I&apos;ve saved these</Button>
@@ -101,7 +121,8 @@ export const ProvisionDialog = ({ lead, onClose }: { lead: Lead | undefined; onC
             <DialogHeader>
               <DialogTitle>Provision workspace for {lead.name}</DialogTitle>
               <DialogDescription>
-                Creates the tenant, its admin account and a publishable key, then completes the lead.
+                Creates the tenant, its admin account and a publishable key, then completes the lead. The
+                admin receives an email with a temporary password and the dashboard sign-in link.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4">

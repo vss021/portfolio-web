@@ -6,7 +6,6 @@ import { Link } from "react-router-dom";
 import { z } from "zod";
 
 import { apiErrorBody, getErrorMessage, getFieldErrors } from "@/shared/api/errors";
-import { DateTimePicker } from "@/shared/components/date-time-picker";
 import { FormField } from "@/shared/components/form-field";
 import { userTimezone } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
@@ -23,9 +22,6 @@ const schema = z.object({
   portfolioName: z.string().trim().min(2, "Give your portfolio or workspace a name.").max(120),
   phone: z.union([z.literal(""), z.string().regex(/^\+?[\d\s\-()]{7,20}$/, "Enter a valid phone number.")]),
   profession: z.string().trim().max(120),
-  preferredDemoAt: z
-    .string()
-    .refine((v) => !v || new Date(v).getTime() > Date.now(), "Choose a time in the future."),
   message: z.string().trim().max(3000),
   consent: z
     .boolean()
@@ -41,13 +37,12 @@ const EMPTY: BookingValues = {
   portfolioName: "",
   phone: "",
   profession: "",
-  preferredDemoAt: "",
   message: "",
   consent: false,
   trap: "",
 };
 
-const OPTIONAL_FIELDS = ["phone", "profession", "preferredDemoAt", "message"] as const;
+const OPTIONAL_FIELDS = ["phone", "profession", "message"] as const;
 
 /** Taller inputs on the marketing form (44px), consistent with the CTA. */
 const fieldClass = "h-11";
@@ -75,7 +70,7 @@ export const BookingForm = ({ onSuccess }: { onSuccess: (values: BookingValues) 
   const rateLimited = apiErrorBody(error)?.code === "RATE_LIMITED";
 
   const onSubmit = handleSubmit(async (values) => {
-    const { preferredDemoAt, phone, profession, message, trap, ...required } = values;
+    const { phone, profession, message, trap, ...required } = values;
     try {
       await submit({
         ...required,
@@ -86,7 +81,6 @@ export const BookingForm = ({ onSuccess }: { onSuccess: (values: BookingValues) 
         ...(message && { message }),
         // The API calls the spam trap `website`; the DOM name avoids browser autofill.
         ...(trap && { website: trap }),
-        ...(preferredDemoAt && { preferredDemoAt: new Date(preferredDemoAt).toISOString() }),
       }).unwrap();
       onSuccess(values);
     } catch {
@@ -177,27 +171,6 @@ export const BookingForm = ({ onSuccess }: { onSuccess: (values: BookingValues) 
                 />
               </FormField>
             </div>
-            <FormField
-              label="Preferred call time"
-              htmlFor="preferredDemoAt"
-              error={fieldError("preferredDemoAt")}
-              hint="Choose a day, then a time slot. We'll confirm by email."
-            >
-              <Controller
-                control={control}
-                name="preferredDemoAt"
-                render={({ field }) => (
-                  <DateTimePicker
-                    id="preferredDemoAt"
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    invalid={Boolean(fieldError("preferredDemoAt"))}
-                    describedBy={fieldError("preferredDemoAt") ? "preferredDemoAt-error" : undefined}
-                  />
-                )}
-              />
-            </FormField>
             <FormField label="Anything we should know?" htmlFor="message" error={fieldError("message")}>
               <Textarea id="message" rows={3} {...register("message")} />
             </FormField>

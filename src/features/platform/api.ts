@@ -90,6 +90,8 @@ export interface ProvisionResult {
   tenant: { id: string; name: string; slug: string };
   credentials: { email: string; temporaryPassword: string };
   publishableKey: string;
+  /** Whether the sign-in email (temporary password + login link) reached the mail server. */
+  emailed: boolean;
 }
 
 export type TenantStatus = "provisioning" | "active" | "suspended" | "offboarding" | "archived";

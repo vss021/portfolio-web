@@ -7,7 +7,7 @@ import { PRIVACY_NOTICE_VERSION } from "./content";
 const ITEMS = [
   {
     title: "What we collect",
-    text: "Your name, email address and portfolio name, plus anything you choose to add (phone number, role, preferred call time and notes).",
+    text: "Your name, email address and portfolio name, plus anything you choose to add (phone number, role and notes).",
   },
   {
     title: "Why",

@@ -24,6 +24,9 @@ export const BENEFITS: { icon: LucideIcon; title: string; text: string }[] = [
 /** What happens after submitting: mirrors the onboarding lifecycle on the platform. */
 export const NEXT_STEPS = [
   { title: "We review your request", text: "Usually within one business day." },
-  { title: "A short call", text: "15 minutes to understand what you need." },
-  { title: "Your workspace is ready", text: "You get your sign-in details and start publishing." },
+  { title: "A short demo", text: "We email you a time and a meeting link. About 30 minutes." },
+  {
+    title: "Your workspace is ready",
+    text: "Your sign-in details arrive by email, and you start publishing.",
+  },
 ];
