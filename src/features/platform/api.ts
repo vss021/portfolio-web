@@ -10,7 +10,22 @@ export interface LeadActivity {
   fromStage?: LeadStage;
   toStage?: LeadStage;
   actorUserId?: string;
+  /** Display name of who did it (null for the booking form / system). */
+  actorName: string | null;
   createdAt: string;
+}
+
+export type LoggableActivity = "note" | "call" | "email" | "meeting";
+
+/** Private, editable note by the platform team (unlike the append-only activity log). */
+export interface LeadNote {
+  _id: string;
+  body: string;
+  pinned: boolean;
+  authorUserId?: string;
+  authorName: string | null;
+  createdAt: string;
+  editedAt?: string;
 }
 
 export interface LeadDemo {
@@ -35,7 +50,6 @@ export interface Lead {
   consentVersion: string;
   stage: LeadStage;
   stageBeforePause?: LeadStage;
-  internalNotes?: string;
   flags: string[];
   contactedAt?: string;
   demo?: LeadDemo;
@@ -44,6 +58,7 @@ export interface Lead {
   tenantId?: string;
   provisionedAt?: string;
   activities?: LeadActivity[];
+  notes?: LeadNote[];
   createdAt: string;
   updatedAt: string;
 }
@@ -131,16 +146,33 @@ export const platformApi = baseApi.injectEndpoints({
       transformResponse: unwrap<Lead>,
       invalidatesTags: [...LEAD_TAGS],
     }),
-    updateLead: build.mutation<Lead, { id: string; internalNotes?: string; demo?: LeadDemo }>({
+    updateLead: build.mutation<Lead, { id: string; demo?: LeadDemo }>({
       query: ({ id, ...body }) => ({ url: `/admin/leads/${id}`, method: "PATCH", body }),
       transformResponse: unwrap<Lead>,
       invalidatesTags: [...LEAD_TAGS],
     }),
-    addLeadActivity: build.mutation<
-      Lead,
-      { id: string; type: "note" | "call" | "email" | "meeting"; note: string }
-    >({
+    // Activity and note writes only refresh this lead (board and table rows do not show them).
+    addLeadActivity: build.mutation<Lead, { id: string; type: LoggableActivity; note: string }>({
       query: ({ id, ...body }) => ({ url: `/admin/leads/${id}/activities`, method: "POST", body }),
+      transformResponse: unwrap<Lead>,
+      invalidatesTags: (_r, _e, { id }) => [{ type: "Lead", id }],
+    }),
+    addLeadNote: build.mutation<Lead, { id: string; body: string }>({
+      query: ({ id, ...body }) => ({ url: `/admin/leads/${id}/notes`, method: "POST", body }),
+      transformResponse: unwrap<Lead>,
+      invalidatesTags: (_r, _e, { id }) => [{ type: "Lead", id }],
+    }),
+    updateLeadNote: build.mutation<Lead, { id: string; noteId: string; body?: string; pinned?: boolean }>({
+      query: ({ id, noteId, ...body }) => ({
+        url: `/admin/leads/${id}/notes/${noteId}`,
+        method: "PATCH",
+        body,
+      }),
+      transformResponse: unwrap<Lead>,
+      invalidatesTags: (_r, _e, { id }) => [{ type: "Lead", id }],
+    }),
+    deleteLeadNote: build.mutation<Lead, { id: string; noteId: string }>({
+      query: ({ id, noteId }) => ({ url: `/admin/leads/${id}/notes/${noteId}`, method: "DELETE" }),
       transformResponse: unwrap<Lead>,
       invalidatesTags: (_r, _e, { id }) => [{ type: "Lead", id }],
     }),
@@ -182,6 +214,9 @@ export const {
   useChangeLeadStageMutation,
   useUpdateLeadMutation,
   useAddLeadActivityMutation,
+  useAddLeadNoteMutation,
+  useUpdateLeadNoteMutation,
+  useDeleteLeadNoteMutation,
   useProvisionLeadMutation,
   usePlatformTenantsQuery,
   useChangeTenantStatusMutation,

@@ -130,7 +130,9 @@ Saved data is shown read-only first. The user must choose to edit it, and leavin
   - request details and demo info;
   - the "Move to…" menu, listing allowed stages only;
   - provisioning;
-  - **Activity** and **Notes** tabs. Activity holds logging (note, call, email, meeting) and the full timeline. Notes holds the internal notes and stays mounted, so switching tabs keeps unsaved edits.
+  - **Activity** and **Notes** tabs (`lead-timeline.tsx`), both built on one shared composer (Ctrl/⌘ + Enter saves) and the same entry style:
+    - **Activity**: log a call, email, meeting or other activity, then the append-only timeline (icon per type, who, when, stage changes as badges).
+    - **Notes**: any number of private notes, pinned first, each with author and time. Pin, edit (view-first edit mode, kept mounted across tab switches) or delete (confirmed).
 - **URL state**: `?view=table&stage=demo&lead=<id>` is kept in the URL, so views are shareable and survive reloads, and the browser back button closes the details panel.
 
 ### Detail panels

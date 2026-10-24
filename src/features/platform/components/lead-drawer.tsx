@@ -1,24 +1,8 @@
-import {
-  ArrowRight,
-  CalendarClock,
-  ChevronDown,
-  History,
-  Mail,
-  MessageSquare,
-  Phone,
-  PhoneCall,
-  Rocket,
-  StickyNote,
-  Video,
-} from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { toast } from "react-toastify";
+import { ChevronDown, History, Mail, Phone, Rocket, StickyNote } from "lucide-react";
+import type { ReactNode } from "react";
 
-import { getErrorMessage } from "@/shared/api/errors";
 import { DetailPanel } from "@/shared/components/detail-panel";
-import { DiscardChangesDialog, EditActions } from "@/shared/components/edit-mode";
 import { ErrorState, LoadingState } from "@/shared/components/states";
-import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -29,19 +13,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
-import { Textarea } from "@/shared/ui/textarea";
 
-import {
-  type Lead,
-  type LeadActivity,
-  useAddLeadActivityMutation,
-  useLeadQuery,
-  useUpdateLeadMutation,
-} from "../api";
+import { type Lead, useLeadQuery } from "../api";
 import { allowedTargets, DEMO_STATUS_LABEL, isResume, type LeadStage, STAGES } from "../lifecycle";
 import { StageBadge } from "./badges";
+import { ActivityTab, NotesTab } from "./lead-timeline";
 
 interface LeadDrawerProps {
   leadId: string | undefined;
@@ -57,148 +34,11 @@ const Detail = ({ label, children }: { label: string; children: ReactNode }) => 
   </div>
 );
 
-const ACTIVITY_ICON: Record<LeadActivity["type"], ReactNode> = {
-  created: <MessageSquare />,
-  note: <StickyNote />,
-  call: <PhoneCall />,
-  email: <Mail />,
-  meeting: <Video />,
-  stage_change: <ArrowRight />,
-  demo_updated: <CalendarClock />,
-  provisioned: <Rocket />,
-};
-
-const ActivityItem = ({ activity }: { activity: LeadActivity }) => (
-  <li className="relative flex gap-3 pb-5 last:pb-0">
-    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-background text-muted-foreground [&_svg]:h-3.5 [&_svg]:w-3.5">
-      {ACTIVITY_ICON[activity.type]}
-    </span>
-    <div className="min-w-0 flex-1 pt-0.5">
-      <div className="flex flex-wrap items-center gap-1.5 text-sm">
-        {activity.type === "stage_change" && activity.fromStage && activity.toStage ? (
-          <>
-            <StageBadge stage={activity.fromStage} /> → <StageBadge stage={activity.toStage} />
-          </>
-        ) : (
-          <span className="font-medium capitalize">{activity.type.replace("_", " ")}</span>
-        )}
-        <span className="ml-auto text-xs text-muted-foreground">{formatRelative(activity.createdAt)}</span>
-      </div>
-      {activity.note && (
-        <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{activity.note}</p>
-      )}
-    </div>
-  </li>
+const Count = ({ n }: { n: number }) => (
+  <span className="ml-1 rounded-full bg-muted px-1.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
+    {n}
+  </span>
 );
-
-const ActivityComposer = ({ leadId }: { leadId: string }) => {
-  const [type, setType] = useState<"note" | "call" | "email" | "meeting">("note");
-  const [note, setNote] = useState("");
-  const [add, { isLoading }] = useAddLeadActivityMutation();
-
-  const submit = async () => {
-    try {
-      await add({ id: leadId, type, note: note.trim() }).unwrap();
-      setNote("");
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    }
-  };
-
-  return (
-    <div className="grid gap-2 rounded-md border p-3">
-      <Textarea
-        rows={2}
-        placeholder="Log a call, email or note…"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        aria-label="Activity note"
-      />
-      <div className="flex items-center gap-2">
-        <Select value={type} onValueChange={(v) => setType(v as typeof type)}>
-          <SelectTrigger className="h-9 w-32" aria-label="Activity type">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="note">Note</SelectItem>
-            <SelectItem value="call">Call</SelectItem>
-            <SelectItem value="email">Email</SelectItem>
-            <SelectItem value="meeting">Meeting</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button
-          size="sm"
-          className="ml-auto"
-          disabled={!note.trim()}
-          loading={isLoading}
-          onClick={() => void submit()}
-        >
-          Add
-        </Button>
-      </div>
-    </div>
-  );
-};
-
-const InternalNotes = ({ lead }: { lead: Lead }) => {
-  const saved = lead.internalNotes ?? "";
-  const [value, setValue] = useState(saved);
-  const [update, { isLoading }] = useUpdateLeadMutation();
-  useEffect(() => setValue(saved), [saved]);
-  const dirty = value !== saved;
-  const restore = useCallback(() => setValue(saved), [saved]);
-  const mode = useEditMode({ dirty, onDiscard: restore });
-
-  const onSave = async () => {
-    try {
-      await update({ id: lead._id, internalNotes: value }).unwrap();
-      mode.done();
-      toast.success("Notes saved");
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    }
-  };
-
-  return (
-    <section className="grid gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Private to the platform team.</p>
-        <form
-          id={`notes-${lead._id}`}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void onSave();
-          }}
-        >
-          <EditActions
-            editing={mode.editing}
-            dirty={dirty}
-            saving={isLoading}
-            onEdit={mode.edit}
-            onCancel={mode.cancel}
-            saveLabel="Save notes"
-            size="sm"
-          />
-        </form>
-      </div>
-      {mode.editing ? (
-        <Textarea
-          rows={4}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="Private notes for the platform team"
-          aria-label="Internal notes"
-          autoFocus
-        />
-      ) : (
-        <p className="whitespace-pre-wrap rounded-md bg-muted/35 p-3 text-sm">
-          {saved || <span className="text-muted-foreground">No notes yet.</span>}
-        </p>
-      )}
-      <DiscardChangesDialog {...mode.discardDialog} />
-    </section>
-  );
-};
 
 /** Lead details (right-side panel, back arrow): request, demo, actions, notes and full activity history. */
 export const LeadDrawer = ({ leadId, onClose, onMove, onProvision }: LeadDrawerProps) => {
@@ -309,28 +149,22 @@ export const LeadDrawer = ({ leadId, onClose, onMove, onProvision }: LeadDrawerP
           )}
 
           <Tabs defaultValue="activity" className="grid gap-4">
-            <TabsList className="w-full justify-start sm:w-fit">
-              <TabsTrigger value="activity" className="flex-1 sm:flex-none">
+            <TabsList className="grid w-full grid-cols-2 sm:w-80">
+              <TabsTrigger value="activity">
                 <History /> Activity
-                <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px]">
-                  {lead.activities?.length ?? 0}
-                </Badge>
+                <Count n={lead.activities?.length ?? 0} />
               </TabsTrigger>
-              <TabsTrigger value="notes" className="flex-1 sm:flex-none">
+              <TabsTrigger value="notes">
                 <StickyNote /> Notes
+                <Count n={lead.notes?.length ?? 0} />
               </TabsTrigger>
             </TabsList>
-            <TabsContent value="activity" className="mt-0 grid gap-3">
-              <ActivityComposer leadId={lead._id} />
-              <ol className="mt-2">
-                {(lead.activities ?? []).map((a) => (
-                  <ActivityItem key={a._id} activity={a} />
-                ))}
-              </ol>
+            <TabsContent value="activity" className="mt-0">
+              <ActivityTab lead={lead} />
             </TabsContent>
-            {/* Kept mounted so switching tabs never drops unsaved note edits. */}
+            {/* Kept mounted so switching tabs never drops a note being edited. */}
             <TabsContent value="notes" forceMount className="mt-0 data-[state=inactive]:hidden">
-              <InternalNotes lead={lead} />
+              <NotesTab lead={lead} />
             </TabsContent>
           </Tabs>
         </div>
