@@ -1,13 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, ChevronDown } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 
 import { apiErrorBody, getErrorMessage, getFieldErrors } from "@/shared/api/errors";
+import { DateTimePicker } from "@/shared/components/date-time-picker";
 import { FormField } from "@/shared/components/form-field";
-import { toDateTimeLocal, userTimezone } from "@/shared/lib/format";
+import { userTimezone } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -58,7 +59,6 @@ const fieldClass = "h-11";
 export const BookingForm = ({ onSuccess }: { onSuccess: (values: BookingValues) => void }) => {
   const [submit, { isLoading, error }] = useSubmitBookingMutation();
   const optionalId = useId();
-  const minDateTime = useMemo(() => toDateTimeLocal(new Date()), []);
 
   const {
     register,
@@ -181,15 +181,21 @@ export const BookingForm = ({ onSuccess }: { onSuccess: (values: BookingValues) 
               label="Preferred call time"
               htmlFor="preferredDemoAt"
               error={fieldError("preferredDemoAt")}
-              hint={`Your timezone: ${userTimezone()}`}
+              hint="Choose a day, then a time slot. We'll confirm by email."
             >
-              <Input
-                id="preferredDemoAt"
-                type="datetime-local"
-                min={minDateTime}
-                className={fieldClass}
-                {...aria("preferredDemoAt")}
-                {...register("preferredDemoAt")}
+              <Controller
+                control={control}
+                name="preferredDemoAt"
+                render={({ field }) => (
+                  <DateTimePicker
+                    id="preferredDemoAt"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    invalid={Boolean(fieldError("preferredDemoAt"))}
+                    describedBy={fieldError("preferredDemoAt") ? "preferredDemoAt-error" : undefined}
+                  />
+                )}
               />
             </FormField>
             <FormField label="Anything we should know?" htmlFor="message" error={fieldError("message")}>
