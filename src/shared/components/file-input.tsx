@@ -13,6 +13,8 @@ interface FileInputProps {
   error?: string | undefined;
   hint?: string;
   preview?: "image" | "none";
+  /** View mode of an edit form: shows the current file, no picker. */
+  readOnly?: boolean;
 }
 
 /** File picker with live image preview and object-URL cleanup. */
@@ -25,6 +27,7 @@ export const FileInput = ({
   error,
   hint,
   preview = "image",
+  readOnly = false,
 }: FileInputProps) => {
   const id = useId();
   const [objectUrl, setObjectUrl] = useState<string>();
@@ -40,6 +43,37 @@ export const FileInput = ({
   }, [value]);
 
   const shown = objectUrl ?? currentUrl;
+
+  if (readOnly) {
+    return (
+      <div className="grid gap-1.5">
+        <span className="text-sm font-medium">{label}</span>
+        <div className="flex items-center gap-4 rounded-md bg-muted/35 p-3 text-sm">
+          {preview === "image" && (
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded bg-muted">
+              {currentUrl ? (
+                <img src={currentUrl} alt="" className="h-full w-full object-contain" />
+              ) : (
+                <ImageIcon className="h-6 w-6 text-muted-foreground" />
+              )}
+            </div>
+          )}
+          {currentUrl ? (
+            <a
+              href={currentUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="truncate text-primary hover:underline"
+            >
+              View current file
+            </a>
+          ) : (
+            <span className="text-muted-foreground">No file uploaded</span>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-1.5">

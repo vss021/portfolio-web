@@ -186,6 +186,30 @@
   }
 }
 
+/*
+ * Read-only forms (EditableFieldset before "Edit" is clicked). Controls are
+ * disabled but must read as values, not as faded, broken inputs.
+ */
+@layer components {
+  fieldset[data-readonly] :is(input, textarea, button[role="combobox"]):disabled {
+    cursor: default;
+    opacity: 1;
+    background-color: hsl(var(--muted) / 0.35);
+    border-color: transparent;
+    color: hsl(var(--foreground));
+  }
+  fieldset[data-readonly] :is(input, textarea)::placeholder {
+    color: transparent;
+  }
+  fieldset[data-readonly] button[role="combobox"] > svg {
+    display: none;
+  }
+  fieldset[data-readonly] :is(button[role="switch"], button[role="radio"], button[role="checkbox"]):disabled {
+    cursor: default;
+    opacity: 0.75;
+  }
+}
+
 @layer utilities {
   /*
    * Opt-in thin scrollbar that appears on hover, for areas where sideways

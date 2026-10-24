@@ -1,13 +1,15 @@
 import { Monitor, Moon, PanelLeft, PanelLeftClose, RotateCcw, Rows3, Rows4, Sun } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { toast } from "react-toastify";
 
 import { usePanelPreferencesContext, useResetPreferencesMutation } from "@/features/preferences";
 import { getErrorMessage } from "@/shared/api/errors";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
+import { DiscardChangesDialog, EditableFieldset, EditActions } from "@/shared/components/edit-mode";
 import { OptionGroup } from "@/shared/components/option-group";
 import { PageHeader } from "@/shared/components/page-header";
 import { ACCENTS, DEFAULT_PREFERENCES, type PanelPreferences } from "@/shared/config/panel-preferences";
+import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { formatDateTime } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
@@ -38,6 +40,9 @@ export const PanelSettingsPage = ({ landingOptions = [] }: { landingOptions?: La
   const [reset, { isLoading: resetting }] = useResetPreferencesMutation();
   const [confirmReset, setConfirmReset] = useState(false);
   const dirty = !isSame(draft, saved);
+  const formId = useId();
+  // Read-only until "Customize"; while editing, every change previews live across the panel.
+  const mode = useEditMode({ dirty, onDiscard: () => setPreview({}) });
 
   // Leaving the page drops any unsaved preview.
   useEffect(() => () => setPreview({}), [setPreview]);
@@ -61,6 +66,7 @@ export const PanelSettingsPage = ({ landingOptions = [] }: { landingOptions?: La
     ) as Partial<PanelPreferences>;
     if (await save(changes)) {
       setPreview({});
+      mode.done();
       toast.success("Panel settings saved");
     }
   };
@@ -84,197 +90,219 @@ export const PanelSettingsPage = ({ landingOptions = [] }: { landingOptions?: La
         title="Settings"
         description="Your profile, sign-in details and how the panel looks."
         actions={
-          <Button variant="outline" onClick={() => setConfirmReset(true)} disabled={isDefault && !dirty}>
-            <RotateCcw /> Reset to defaults
-          </Button>
+          <>
+            {!mode.editing && (
+              <Button variant="ghost" onClick={() => setConfirmReset(true)} disabled={isDefault}>
+                <RotateCcw /> Reset to defaults
+              </Button>
+            )}
+            <EditActions
+              editing={mode.editing}
+              dirty={dirty}
+              saving={saving}
+              onEdit={mode.edit}
+              onCancel={mode.cancel}
+              editLabel="Customize"
+              form={formId}
+            />
+          </>
         }
       />
       <SettingsNav />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="grid content-start gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Appearance</CardTitle>
-              <CardDescription>Colours and shapes across the whole dashboard.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-6">
-              <Setting label="Theme">
-                <OptionGroup
-                  label="Theme"
-                  variant="cards"
-                  value={draft.theme}
-                  onChange={(v) => set("theme", v)}
-                  options={[
-                    {
-                      value: "light",
-                      label: "Light",
-                      icon: <ThemeSwatch mode="light" />,
-                      description: "Bright surfaces",
-                    },
-                    {
-                      value: "dark",
-                      label: "Dark",
-                      icon: <ThemeSwatch mode="dark" />,
-                      description: "Easy on the eyes",
-                    },
-                    {
-                      value: "system",
-                      label: "System",
-                      icon: <ThemeSwatch mode="system" />,
-                      description: "Follows your device",
-                    },
-                  ]}
-                />
-              </Setting>
+        <form
+          id={formId}
+          className="min-w-0"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void onSave();
+          }}
+        >
+          <EditableFieldset editing={mode.editing} className="grid content-start gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Appearance</CardTitle>
+                <CardDescription>Colours and shapes across the whole dashboard.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-6">
+                <Setting label="Theme">
+                  <OptionGroup
+                    label="Theme"
+                    variant="cards"
+                    value={draft.theme}
+                    onChange={(v) => set("theme", v)}
+                    options={[
+                      {
+                        value: "light",
+                        label: "Light",
+                        icon: <ThemeSwatch mode="light" />,
+                        description: "Bright surfaces",
+                      },
+                      {
+                        value: "dark",
+                        label: "Dark",
+                        icon: <ThemeSwatch mode="dark" />,
+                        description: "Easy on the eyes",
+                      },
+                      {
+                        value: "system",
+                        label: "System",
+                        icon: <ThemeSwatch mode="system" />,
+                        description: "Follows your device",
+                      },
+                    ]}
+                  />
+                </Setting>
 
-              <Setting label="Accent colour" hint="Buttons, links, focus rings and highlights.">
-                <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap gap-3">
-                  {ACCENTS.map((accent) => {
-                    const checked = draft.accent === accent.value;
-                    return (
-                      <button
-                        key={accent.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={checked}
-                        aria-label={accent.label}
-                        title={accent.label}
-                        onClick={() => set("accent", accent.value)}
-                        className={cn(
-                          "flex h-9 w-9 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          checked && "ring-2 ring-foreground",
-                        )}
-                        style={{ background: accent.swatch }}
-                      >
-                        {checked && <span className="h-2.5 w-2.5 rounded-full bg-white" />}
-                      </button>
-                    );
-                  })}
+                <Setting label="Accent colour" hint="Buttons, links, focus rings and highlights.">
+                  <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap gap-3">
+                    {ACCENTS.map((accent) => {
+                      const checked = draft.accent === accent.value;
+                      return (
+                        <button
+                          key={accent.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={checked}
+                          aria-label={accent.label}
+                          title={accent.label}
+                          onClick={() => set("accent", accent.value)}
+                          className={cn(
+                            "flex h-9 w-9 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            checked && "ring-2 ring-foreground",
+                          )}
+                          style={{ background: accent.swatch }}
+                        >
+                          {checked && <span className="h-2.5 w-2.5 rounded-full bg-white" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Setting>
+
+                <div className="grid gap-6 md:grid-cols-2">
+                  <Setting label="Corner radius">
+                    <OptionGroup
+                      label="Corner radius"
+                      value={draft.radius}
+                      onChange={(v) => set("radius", v)}
+                      options={[
+                        { value: "none", label: "None" },
+                        { value: "small", label: "Small" },
+                        { value: "medium", label: "Medium" },
+                        { value: "large", label: "Large" },
+                      ]}
+                    />
+                  </Setting>
+                  <Setting label="Text size">
+                    <OptionGroup
+                      label="Text size"
+                      value={draft.fontSize}
+                      onChange={(v) => set("fontSize", v)}
+                      options={[
+                        { value: "small", label: <span className="text-xs">Small</span> },
+                        { value: "default", label: "Default" },
+                        { value: "large", label: <span className="text-base">Large</span> },
+                      ]}
+                    />
+                  </Setting>
                 </div>
-              </Setting>
+              </CardContent>
+            </Card>
 
-              <div className="grid gap-6 md:grid-cols-2">
-                <Setting label="Corner radius">
-                  <OptionGroup
-                    label="Corner radius"
-                    value={draft.radius}
-                    onChange={(v) => set("radius", v)}
-                    options={[
-                      { value: "none", label: "None" },
-                      { value: "small", label: "Small" },
-                      { value: "medium", label: "Medium" },
-                      { value: "large", label: "Large" },
-                    ]}
-                  />
-                </Setting>
-                <Setting label="Text size">
-                  <OptionGroup
-                    label="Text size"
-                    value={draft.fontSize}
-                    onChange={(v) => set("fontSize", v)}
-                    options={[
-                      { value: "small", label: <span className="text-xs">Small</span> },
-                      { value: "default", label: "Default" },
-                      { value: "large", label: <span className="text-base">Large</span> },
-                    ]}
-                  />
-                </Setting>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Layout</CardTitle>
-              <CardDescription>How much fits on screen and where you start.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-6">
-              <div className="grid gap-6 md:grid-cols-2">
-                <Setting label="Density" hint="Compact tightens cards and table rows.">
-                  <OptionGroup
-                    label="Density"
-                    value={draft.density}
-                    onChange={(v) => set("density", v)}
-                    options={[
-                      { value: "comfortable", label: "Comfortable", icon: <Rows3 /> },
-                      { value: "compact", label: "Compact", icon: <Rows4 /> },
-                    ]}
-                  />
-                </Setting>
-                <Setting label="Sidebar" hint="Collapsed shows icons only (large screens).">
-                  <OptionGroup
-                    label="Sidebar"
-                    value={draft.sidebar}
-                    onChange={(v) => set("sidebar", v)}
-                    options={[
-                      { value: "expanded", label: "Expanded", icon: <PanelLeft /> },
-                      { value: "collapsed", label: "Collapsed", icon: <PanelLeftClose /> },
-                    ]}
-                  />
-                </Setting>
-              </div>
-              <Setting label="Start page" hint="Where you land after signing in." htmlFor="landingPage">
-                <Select value={draft.landingPage} onValueChange={(v) => set("landingPage", v)}>
-                  <SelectTrigger id="landingPage" className="sm:w-80">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {landingOptions.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>
-                        {o.label}
-                      </SelectItem>
-                    ))}
-                    {!landingOptions.some((o) => o.value === draft.landingPage) && (
-                      <SelectItem value={draft.landingPage}>{draft.landingPage}</SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
-              </Setting>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Date, time & accessibility</CardTitle>
-              <CardDescription>
-                Time zone is set on your profile. Date pickers use this device&apos;s time zone.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-6">
-              <Setting label="Clock" hint={`Example: ${formatDateTime(new Date())}`}>
-                <OptionGroup
-                  label="Clock"
-                  value={draft.hourCycle}
-                  onChange={(v) => set("hourCycle", v)}
-                  options={[
-                    { value: "auto", label: "Automatic" },
-                    { value: "h12", label: "12-hour" },
-                    { value: "h24", label: "24-hour" },
-                  ]}
-                />
-              </Setting>
-              <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
-                <div className="grid gap-1">
-                  <Label htmlFor="reduceMotion">Reduce motion</Label>
-                  <p className="text-xs text-muted-foreground">
-                    Turns off animations and transitions in the dashboard.
-                  </p>
+            <Card>
+              <CardHeader>
+                <CardTitle>Layout</CardTitle>
+                <CardDescription>How much fits on screen and where you start.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-6">
+                <div className="grid gap-6 md:grid-cols-2">
+                  <Setting label="Density" hint="Compact tightens cards and table rows.">
+                    <OptionGroup
+                      label="Density"
+                      value={draft.density}
+                      onChange={(v) => set("density", v)}
+                      options={[
+                        { value: "comfortable", label: "Comfortable", icon: <Rows3 /> },
+                        { value: "compact", label: "Compact", icon: <Rows4 /> },
+                      ]}
+                    />
+                  </Setting>
+                  <Setting label="Sidebar" hint="Collapsed shows icons only (large screens).">
+                    <OptionGroup
+                      label="Sidebar"
+                      value={draft.sidebar}
+                      onChange={(v) => set("sidebar", v)}
+                      options={[
+                        { value: "expanded", label: "Expanded", icon: <PanelLeft /> },
+                        { value: "collapsed", label: "Collapsed", icon: <PanelLeftClose /> },
+                      ]}
+                    />
+                  </Setting>
                 </div>
-                <Switch
-                  id="reduceMotion"
-                  checked={draft.reduceMotion}
-                  onCheckedChange={(v) => set("reduceMotion", v)}
-                />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                <Setting label="Start page" hint="Where you land after signing in." htmlFor="landingPage">
+                  <Select value={draft.landingPage} onValueChange={(v) => set("landingPage", v)}>
+                    <SelectTrigger id="landingPage" className="sm:w-80">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {landingOptions.map((o) => (
+                        <SelectItem key={o.value} value={o.value}>
+                          {o.label}
+                        </SelectItem>
+                      ))}
+                      {!landingOptions.some((o) => o.value === draft.landingPage) && (
+                        <SelectItem value={draft.landingPage}>{draft.landingPage}</SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
+                </Setting>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Date, time & accessibility</CardTitle>
+                <CardDescription>
+                  Time zone is set on your profile. Date pickers use this device&apos;s time zone.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-6">
+                <Setting label="Clock" hint={`Example: ${formatDateTime(new Date())}`}>
+                  <OptionGroup
+                    label="Clock"
+                    value={draft.hourCycle}
+                    onChange={(v) => set("hourCycle", v)}
+                    options={[
+                      { value: "auto", label: "Automatic" },
+                      { value: "h12", label: "12-hour" },
+                      { value: "h24", label: "24-hour" },
+                    ]}
+                  />
+                </Setting>
+                <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
+                  <div className="grid gap-1">
+                    <Label htmlFor="reduceMotion">Reduce motion</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Turns off animations and transitions in the dashboard.
+                    </p>
+                  </div>
+                  <Switch
+                    id="reduceMotion"
+                    checked={draft.reduceMotion}
+                    onCheckedChange={(v) => set("reduceMotion", v)}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </EditableFieldset>
+        </form>
 
         <PreviewCard />
       </div>
 
-      {dirty && (
+      {mode.editing && dirty && (
         <div
           role="region"
           aria-label="Unsaved changes"
@@ -284,8 +312,8 @@ export const PanelSettingsPage = ({ landingOptions = [] }: { landingOptions?: La
             <span className="font-medium">Previewing changes.</span>{" "}
             <span className="hidden text-muted-foreground sm:inline">Save to keep them on every device.</span>
           </p>
-          <Button variant="ghost" onClick={() => setPreview({})}>
-            Discard
+          <Button variant="ghost" onClick={mode.cancel}>
+            Cancel
           </Button>
           <Button loading={saving} onClick={() => void onSave()}>
             Save
@@ -293,6 +321,7 @@ export const PanelSettingsPage = ({ landingOptions = [] }: { landingOptions?: La
         </div>
       )}
 
+      <DiscardChangesDialog {...mode.discardDialog} />
       <ConfirmDialog
         open={confirmReset}
         onOpenChange={setConfirmReset}

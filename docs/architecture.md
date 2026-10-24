@@ -91,6 +91,30 @@ The pattern is `react-hook-form` + `zodResolver(schema)`, with schemas mirroring
 - `FileInput` previews images with object URLs and cleans them up.
 - Destructive actions always go through `ConfirmDialog`, which names the target.
 
+### Edit mode (every form that changes existing data)
+
+Saved data is shown read-only first. The user must choose to edit it, and leaving with unsaved changes always asks first.
+
+| State                    | Fields                                         | Buttons                              |
+| ------------------------ | ---------------------------------------------- | ------------------------------------ |
+| Viewing                  | read-only (styled as values, not faded inputs) | **Edit** (plus **Close** in dialogs) |
+| Editing, nothing changed | editable                                       | **Cancel**                           |
+| Editing, changed         | editable                                       | **Cancel** + **Save**                |
+
+- Cancel with changes, closing a dialog with changes, or leaving the page or tab with changes opens a "Discard changes?" or "Leave without saving?" confirmation.
+- Create forms (new project, add skill, …) start in editing mode and always show their Save button.
+- **Building blocks** (`shared/`):
+  - `useEditMode({ dirty, onDiscard, startEditing })` returns `editing`, `edit`, `cancel`, `guard(action)`, `done()` (call after a successful save) and `discardDialog`.
+  - `<EditActions>` renders the buttons; use `form={id}` when they sit in a header outside the `<form>`.
+  - `<EditableFieldset editing>` wraps the fields; a disabled `<fieldset>` locks native and Radix controls alike.
+  - `<DiscardChangesDialog {...discardDialog}/>` is the confirmation.
+  - `FileInput readOnly` shows the current file without a picker.
+  - `<UnsavedChangesGuard/>`, mounted once in the dashboard shell, blocks navigation (React Router `useBlocker`) and tab close while any form reports unsaved edits through `shared/hooks/unsaved-changes.ts`.
+- **Used by**:
+  - Portfolio Profile, Project editor, and the Skill, Timeline and Tool dialogs (row menu → _View details_);
+  - Settings → Personal information, Sign-in email, Password, and Panel settings (_Customize_);
+  - lead internal notes.
+
 ## Onboarding UI (Super Admin)
 
 `features/platform/pages/onboarding-page.tsx`:

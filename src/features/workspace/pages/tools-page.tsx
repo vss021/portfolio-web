@@ -1,15 +1,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { z } from "zod";
 
 import { getErrorMessage } from "@/shared/api/errors";
+import { DiscardChangesDialog, EditableFieldset, EditActions } from "@/shared/components/edit-mode";
 import { FileInput } from "@/shared/components/file-input";
 import { FormField } from "@/shared/components/form-field";
 import { PageHeader } from "@/shared/components/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states";
+import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { toFormData } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
@@ -37,16 +39,25 @@ const ToolDialog = ({ tool, open, onClose }: { tool?: Tool; open: boolean; onClo
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({ resolver: zodResolver(schema) });
+
+  const restore = useCallback(() => {
+    reset({ name: tool?.name ?? "" });
+    setIcon(null);
+    setIconError(undefined);
+  }, [tool, reset]);
+  const dirty = isDirty || !!icon;
+  // Existing tools open read-only ("Edit" unlocks them); a new tool is a create form.
+  const mode = useEditMode({ dirty, onDiscard: tool ? restore : onClose, startEditing: !tool });
+  const { reset: resetMode } = mode;
 
   useEffect(() => {
     if (open) {
-      reset({ name: tool?.name ?? "" });
-      setIcon(null);
-      setIconError(undefined);
+      restore();
+      resetMode();
     }
-  }, [open, tool, reset]);
+  }, [open, restore, resetMode]);
 
   const onSubmit = handleSubmit(async (values) => {
     if (!tool && !icon) {
@@ -59,6 +70,7 @@ const ToolDialog = ({ tool, open, onClose }: { tool?: Tool; open: boolean; onClo
         : values;
       if (tool) await update({ id: tool._id, body }).unwrap();
       else await create(body).unwrap();
+      mode.done();
       toast.success(tool ? "Tool updated" : "Tool added");
       onClose();
     } catch (err) {
@@ -67,37 +79,45 @@ const ToolDialog = ({ tool, open, onClose }: { tool?: Tool; open: boolean; onClo
   });
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && mode.guard(onClose)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{tool ? "Edit tool" : "Add tool"}</DialogTitle>
+          <DialogTitle>{!tool ? "Add tool" : mode.editing ? "Edit tool" : "Tool details"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate>
-          <FormField label="Name" htmlFor="name" required error={errors.name?.message}>
-            <Input id="name" placeholder="e.g. VS Code" {...register("name")} />
-          </FormField>
-          <FileInput
-            label={tool ? "Icon" : "Icon *"}
-            accept="image/svg+xml,image/png,image/jpeg,image/webp"
-            currentUrl={tool?.svg.url}
-            value={icon}
-            onChange={(f) => {
-              setIcon(f);
-              setIconError(undefined);
-            }}
-            error={iconError}
-            hint="SVG or PNG, up to 1 MB."
-          />
+          <EditableFieldset editing={mode.editing} className="grid gap-4">
+            <FormField label="Name" htmlFor="name" required error={errors.name?.message}>
+              <Input id="name" placeholder="e.g. VS Code" {...register("name")} />
+            </FormField>
+            <FileInput
+              label={tool ? "Icon" : "Icon *"}
+              accept="image/svg+xml,image/png,image/jpeg,image/webp"
+              currentUrl={tool?.svg.url}
+              value={icon}
+              onChange={(f) => {
+                setIcon(f);
+                setIconError(undefined);
+              }}
+              error={iconError}
+              hint="SVG or PNG, up to 1 MB."
+              readOnly={!mode.editing}
+            />
+          </EditableFieldset>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={createState.isLoading || updateState.isLoading}>
-              {tool ? "Save" : "Add tool"}
-            </Button>
+            <EditActions
+              editing={mode.editing}
+              dirty={dirty}
+              saving={createState.isLoading || updateState.isLoading}
+              onEdit={mode.edit}
+              onCancel={mode.cancel}
+              onClose={onClose}
+              saveLabel={tool ? "Save changes" : "Add tool"}
+              alwaysShowSave={!tool}
+            />
           </DialogFooter>
         </form>
       </DialogContent>
+      <DiscardChangesDialog {...mode.discardDialog} />
     </Dialog>
   );
 };

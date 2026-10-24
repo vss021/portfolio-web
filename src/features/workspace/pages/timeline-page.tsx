@@ -1,14 +1,16 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { z } from "zod";
 
 import { getErrorMessage } from "@/shared/api/errors";
+import { DiscardChangesDialog, EditableFieldset, EditActions } from "@/shared/components/edit-mode";
 import { FormField } from "@/shared/components/form-field";
 import { PageHeader } from "@/shared/components/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states";
+import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
@@ -39,24 +41,35 @@ const TimelineDialog = ({ item, open, onClose }: { item?: Timeline; open: boolea
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({ resolver: zodResolver(schema) });
 
-  useEffect(() => {
-    if (open) {
+  const restore = useCallback(
+    () =>
       reset({
         title: item?.title ?? "",
         description: item?.description ?? "",
         from: item?.timeline.from ?? "",
         to: item?.timeline.to ?? "",
-      });
+      }),
+    [item, reset],
+  );
+  // Existing entries open read-only ("Edit" unlocks them); a new entry is a create form.
+  const mode = useEditMode({ dirty: isDirty, onDiscard: item ? restore : onClose, startEditing: !item });
+  const { reset: resetMode } = mode;
+
+  useEffect(() => {
+    if (open) {
+      restore();
+      resetMode();
     }
-  }, [open, item, reset]);
+  }, [open, restore, resetMode]);
 
   const onSubmit = handleSubmit(async (values) => {
     try {
       if (item) await update({ id: item._id, body: values }).unwrap();
       else await create({ ...values, status: "published" }).unwrap();
+      mode.done();
       toast.success(item ? "Entry updated" : "Entry added");
       onClose();
     } catch (err) {
@@ -65,36 +78,43 @@ const TimelineDialog = ({ item, open, onClose }: { item?: Timeline; open: boolea
   });
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && mode.guard(onClose)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{item ? "Edit entry" : "Add entry"}</DialogTitle>
+          <DialogTitle>{!item ? "Add entry" : mode.editing ? "Edit entry" : "Entry details"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate>
-          <FormField label="Title" htmlFor="title" required error={errors.title?.message}>
-            <Input id="title" placeholder="e.g. Senior Developer at Acme" {...register("title")} />
-          </FormField>
-          <div className="grid grid-cols-2 gap-4">
-            <FormField label="From" htmlFor="from" required error={errors.from?.message}>
-              <Input id="from" placeholder="2021" {...register("from")} />
+          <EditableFieldset editing={mode.editing} className="grid gap-4">
+            <FormField label="Title" htmlFor="title" required error={errors.title?.message}>
+              <Input id="title" placeholder="e.g. Senior Developer at Acme" {...register("title")} />
             </FormField>
-            <FormField label="To" htmlFor="to" error={errors.to?.message} hint="Empty = Present">
-              <Input id="to" placeholder="Present" {...register("to")} />
+            <div className="grid grid-cols-2 gap-4">
+              <FormField label="From" htmlFor="from" required error={errors.from?.message}>
+                <Input id="from" placeholder="2021" {...register("from")} />
+              </FormField>
+              <FormField label="To" htmlFor="to" error={errors.to?.message} hint="Empty = Present">
+                <Input id="to" placeholder="Present" {...register("to")} />
+              </FormField>
+            </div>
+            <FormField label="Description" htmlFor="description" required error={errors.description?.message}>
+              <Textarea id="description" rows={4} {...register("description")} />
             </FormField>
-          </div>
-          <FormField label="Description" htmlFor="description" required error={errors.description?.message}>
-            <Textarea id="description" rows={4} {...register("description")} />
-          </FormField>
+          </EditableFieldset>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={createState.isLoading || updateState.isLoading}>
-              {item ? "Save" : "Add entry"}
-            </Button>
+            <EditActions
+              editing={mode.editing}
+              dirty={isDirty}
+              saving={createState.isLoading || updateState.isLoading}
+              onEdit={mode.edit}
+              onCancel={mode.cancel}
+              onClose={onClose}
+              saveLabel={item ? "Save changes" : "Add entry"}
+              alwaysShowSave={!item}
+            />
           </DialogFooter>
         </form>
       </DialogContent>
+      <DiscardChangesDialog {...mode.discardDialog} />
     </Dialog>
   );
 };

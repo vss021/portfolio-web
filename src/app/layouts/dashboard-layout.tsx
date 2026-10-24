@@ -15,6 +15,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { useLogoutMutation, useSession } from "@/features/auth";
 import { PanelPreferencesProvider, usePanelPreferencesContext } from "@/features/preferences";
+import { UnsavedChangesGuard } from "@/shared/components/edit-mode";
 import { LoadingState } from "@/shared/components/states";
 import { UserAvatar } from "@/shared/components/user-avatar";
 import { useTheme } from "@/shared/hooks/use-theme";
@@ -230,6 +231,7 @@ const Shell = () => {
             <Outlet />
           </Suspense>
         </main>
+        <UnsavedChangesGuard />
       </div>
     </div>
   );

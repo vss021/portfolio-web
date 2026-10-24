@@ -1,16 +1,18 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { z } from "zod";
 
 import { getErrorMessage, getFieldErrors } from "@/shared/api/errors";
+import { DiscardChangesDialog, EditableFieldset, EditActions } from "@/shared/components/edit-mode";
 import { FileInput } from "@/shared/components/file-input";
 import { FormField } from "@/shared/components/form-field";
 import { PageHeader } from "@/shared/components/page-header";
 import { ErrorState, LoadingState } from "@/shared/components/states";
+import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { toFormData } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent } from "@/shared/ui/card";
@@ -75,12 +77,25 @@ export const ProjectEditorPage = () => {
     control,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: EMPTY });
 
   useEffect(() => {
     if (existing.data) reset(toValues(existing.data));
   }, [existing.data, reset]);
+
+  const dirty = isDirty || !!banner;
+  const discard = useCallback(() => {
+    if (isNew) {
+      navigate("/dashboard/projects");
+      return;
+    }
+    if (existing.data) reset(toValues(existing.data));
+    setBanner(null);
+    setBannerError(undefined);
+  }, [isNew, navigate, existing.data, reset]);
+  // New projects are a create form (always editable); existing ones open read-only.
+  const mode = useEditMode({ dirty, onDiscard: discard, startEditing: isNew });
 
   if (!isNew && existing.isLoading) return <LoadingState />;
   if (!isNew && existing.error)
@@ -95,8 +110,10 @@ export const ProjectEditorPage = () => {
       const body = banner ? toFormData(values, { projectBanner: banner }) : values;
       if (isNew) await create(body).unwrap();
       else await update({ id, body }).unwrap();
+      mode.done();
       toast.success(isNew ? "Project created" : "Project saved");
-      navigate("/dashboard/projects");
+      if (isNew) navigate("/dashboard/projects");
+      else setBanner(null);
     } catch (err) {
       for (const [name, message] of Object.entries(getFieldErrors(err))) {
         if (name in EMPTY) setError(name as keyof Values, { message });
@@ -118,13 +135,20 @@ export const ProjectEditorPage = () => {
         title={isNew ? "New project" : (existing.data?.title ?? "Edit project")}
         description={!isNew && existing.data ? `Public URL: /project/${existing.data.slug}` : undefined}
         actions={
-          <Button type="submit" loading={createState.isLoading || updateState.isLoading}>
-            {isNew ? "Create project" : "Save changes"}
-          </Button>
+          <EditActions
+            editing={mode.editing}
+            dirty={dirty}
+            saving={createState.isLoading || updateState.isLoading}
+            onEdit={mode.edit}
+            onCancel={mode.cancel}
+            editLabel="Edit project"
+            saveLabel={isNew ? "Create project" : "Save changes"}
+            alwaysShowSave={isNew}
+          />
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <EditableFieldset editing={mode.editing} className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <Card>
           <CardContent className="grid gap-4 pt-6">
             <FormField label="Title" htmlFor="title" required error={errors.title?.message}>
@@ -171,6 +195,7 @@ export const ProjectEditorPage = () => {
               }}
               error={bannerError}
               hint="Up to 5 MB."
+              readOnly={!mode.editing}
             />
             <Controller
               control={control}
@@ -228,7 +253,8 @@ export const ProjectEditorPage = () => {
             />
           </CardContent>
         </Card>
-      </div>
+      </EditableFieldset>
+      <DiscardChangesDialog {...mode.discardDialog} />
     </form>
   );
 };

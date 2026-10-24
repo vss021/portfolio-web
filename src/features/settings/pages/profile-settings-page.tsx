@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LocateFixed } from "lucide-react";
-import { useEffect, useId, useMemo } from "react";
+import { useCallback, useEffect, useId, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { z } from "zod";
@@ -13,9 +13,11 @@ import {
   useSession,
 } from "@/features/auth";
 import { getErrorMessage, getFieldErrors } from "@/shared/api/errors";
+import { DiscardChangesDialog, EditableFieldset, EditActions } from "@/shared/components/edit-mode";
 import { FormField } from "@/shared/components/form-field";
 import { PageHeader } from "@/shared/components/page-header";
 import { UserAvatar } from "@/shared/components/user-avatar";
+import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { formatDate, formatDateTime, supportedTimeZones, userTimezone } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -113,8 +115,28 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
   </div>
 );
 
+/** Card header with the edit actions on the right. */
+const SectionHeader = ({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description: string;
+  actions: React.ReactNode;
+}) => (
+  <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+    <div className="grid gap-1.5">
+      <CardTitle>{title}</CardTitle>
+      <CardDescription>{description}</CardDescription>
+    </div>
+    {actions}
+  </CardHeader>
+);
+
 const PersonalInfoCard = ({ user }: { user: SessionUser | undefined }) => {
   const [update, { isLoading, error }] = useUpdateProfileMutation();
+  const formId = useId();
   const zonesId = useId();
   const zones = useMemo(supportedTimeZones, []);
   const {
@@ -128,7 +150,9 @@ const PersonalInfoCard = ({ user }: { user: SessionUser | undefined }) => {
 
   // Re-sync when the saved profile changes (not on unrelated session updates such as preferences).
   const saved = JSON.stringify(toValues(user));
-  useEffect(() => reset(JSON.parse(saved) as ProfileValues), [saved, reset]);
+  const restore = useCallback(() => reset(JSON.parse(saved) as ProfileValues), [saved, reset]);
+  useEffect(restore, [restore]);
+  const mode = useEditMode({ dirty: isDirty, onDiscard: restore });
 
   const serverErrors = getFieldErrors(error);
   const fieldError = (name: keyof ProfileValues) => errors[name]?.message ?? serverErrors[name];
@@ -137,6 +161,7 @@ const PersonalInfoCard = ({ user }: { user: SessionUser | undefined }) => {
   const onSubmit = handleSubmit(async (values) => {
     try {
       await update(values).unwrap();
+      mode.done();
       toast.success("Profile updated");
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -145,92 +170,99 @@ const PersonalInfoCard = ({ user }: { user: SessionUser | undefined }) => {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Personal information</CardTitle>
-        <CardDescription>Shown in the dashboard only, never on the public portfolio.</CardDescription>
-      </CardHeader>
+      <SectionHeader
+        title="Personal information"
+        description="Shown in the dashboard only, never on the public portfolio."
+        actions={
+          <EditActions
+            editing={mode.editing}
+            dirty={isDirty}
+            saving={isLoading}
+            onEdit={mode.edit}
+            onCancel={mode.cancel}
+            form={formId}
+            size="sm"
+          />
+        }
+      />
       <CardContent>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4 sm:grid-cols-2" noValidate>
-          <FormField label="Full name" htmlFor="fullName" error={fieldError("fullName")} required>
-            <Input id="fullName" autoComplete="name" {...register("fullName")} />
-          </FormField>
-          <FormField label="Job title" htmlFor="jobTitle" error={fieldError("jobTitle")}>
-            <Input
-              id="jobTitle"
-              placeholder="e.g. Founder"
-              autoComplete="organization-title"
-              {...register("jobTitle")}
-            />
-          </FormField>
-          <FormField label="Phone" htmlFor="phone" error={fieldError("phone")}>
-            <Input
-              id="phone"
-              type="tel"
-              placeholder="+91 98765 43210"
-              autoComplete="tel"
-              {...register("phone")}
-            />
-          </FormField>
-          <FormField
-            label="Time zone"
-            htmlFor="timezone"
-            error={fieldError("timezone")}
-            hint="Dashboard dates and times are shown in this zone."
-          >
-            <div className="flex gap-2">
+        <form id={formId} onSubmit={(e) => void onSubmit(e)} noValidate>
+          <EditableFieldset editing={mode.editing} className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Full name" htmlFor="fullName" error={fieldError("fullName")} required>
+              <Input id="fullName" autoComplete="name" {...register("fullName")} />
+            </FormField>
+            <FormField label="Job title" htmlFor="jobTitle" error={fieldError("jobTitle")}>
               <Input
-                id="timezone"
-                list={zonesId}
-                placeholder={userTimezone()}
-                autoComplete="off"
-                {...register("timezone")}
+                id="jobTitle"
+                placeholder="e.g. Founder"
+                autoComplete="organization-title"
+                {...register("jobTitle")}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Use this device's time zone"
-                title="Use this device's time zone"
-                onClick={() =>
-                  setValue("timezone", userTimezone(), { shouldDirty: true, shouldValidate: true })
-                }
-              >
-                <LocateFixed />
-              </Button>
-            </div>
-            <datalist id={zonesId}>
-              {zones.map((zone) => (
-                <option key={zone} value={zone} />
-              ))}
-            </datalist>
-          </FormField>
-          <FormField
-            label="Bio"
-            htmlFor="bio"
-            error={fieldError("bio")}
-            hint={`${bioLength}/500`}
-            className="sm:col-span-2"
-          >
-            <Textarea id="bio" rows={4} placeholder="A line or two about you." {...register("bio")} />
-          </FormField>
-          <div className="flex gap-2 sm:col-span-2">
-            <Button type="submit" loading={isLoading} disabled={!isDirty}>
-              Save changes
-            </Button>
-            {isDirty && (
-              <Button type="button" variant="ghost" onClick={() => reset(toValues(user))}>
-                Discard
-              </Button>
-            )}
-          </div>
+            </FormField>
+            <FormField label="Phone" htmlFor="phone" error={fieldError("phone")}>
+              <Input
+                id="phone"
+                type="tel"
+                placeholder="+91 98765 43210"
+                autoComplete="tel"
+                {...register("phone")}
+              />
+            </FormField>
+            <FormField
+              label="Time zone"
+              htmlFor="timezone"
+              error={fieldError("timezone")}
+              hint="Dashboard dates and times are shown in this zone."
+            >
+              <div className="flex gap-2">
+                <Input
+                  id="timezone"
+                  list={zonesId}
+                  placeholder={userTimezone()}
+                  autoComplete="off"
+                  {...register("timezone")}
+                />
+                {mode.editing && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Use this device's time zone"
+                    title="Use this device's time zone"
+                    onClick={() =>
+                      setValue("timezone", userTimezone(), { shouldDirty: true, shouldValidate: true })
+                    }
+                  >
+                    <LocateFixed />
+                  </Button>
+                )}
+              </div>
+              <datalist id={zonesId}>
+                {zones.map((zone) => (
+                  <option key={zone} value={zone} />
+                ))}
+              </datalist>
+            </FormField>
+            <FormField
+              label="Bio"
+              htmlFor="bio"
+              error={fieldError("bio")}
+              hint={mode.editing ? `${bioLength}/500` : undefined}
+              className="sm:col-span-2"
+            >
+              <Textarea id="bio" rows={4} placeholder="A line or two about you." {...register("bio")} />
+            </FormField>
+          </EditableFieldset>
         </form>
       </CardContent>
+      <DiscardChangesDialog {...mode.discardDialog} />
     </Card>
   );
 };
 
 const EmailCard = ({ user }: { user: SessionUser | undefined }) => {
   const [update, { isLoading, error }] = useUpdateProfileMutation();
+  const formId = useId();
   const {
     register,
     handleSubmit,
@@ -243,13 +275,19 @@ const EmailCard = ({ user }: { user: SessionUser | undefined }) => {
   });
   const serverErrors = getFieldErrors(error);
   const changed = watch("email").trim().toLowerCase() !== user?.email;
+  const restore = useCallback(
+    () => reset({ email: user?.email ?? "", currentPassword: "" }),
+    [user?.email, reset],
+  );
+  const mode = useEditMode({ dirty: changed, onDiscard: restore });
 
   const onSubmit = handleSubmit(async (values) => {
     if (!user) return;
     try {
       const updated = await update({ fullName: user.fullName, ...values }).unwrap();
-      toast.success(`You now sign in with ${updated.email}`);
       reset({ email: updated.email, currentPassword: "" });
+      mode.done();
+      toast.success(`You now sign in with ${updated.email}`);
     } catch (err) {
       toast.error(getErrorMessage(err));
     }
@@ -257,59 +295,73 @@ const EmailCard = ({ user }: { user: SessionUser | undefined }) => {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Sign-in email</CardTitle>
-        <CardDescription>Used to sign in and for password resets.</CardDescription>
-      </CardHeader>
+      <SectionHeader
+        title="Sign-in email"
+        description="Used to sign in and for password resets."
+        actions={
+          <EditActions
+            editing={mode.editing}
+            dirty={changed}
+            saving={isLoading}
+            onEdit={mode.edit}
+            onCancel={mode.cancel}
+            editLabel="Change"
+            saveLabel="Save email"
+            form={formId}
+            size="sm"
+          />
+        }
+      />
       <CardContent>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate>
-          <FormField label="Email" htmlFor="email" error={errors.email?.message ?? serverErrors.email}>
-            <Input id="email" type="email" autoComplete="email" {...register("email")} />
-          </FormField>
-          {changed && (
-            <FormField
-              label="Current password"
-              htmlFor="emailCurrentPassword"
-              error={errors.currentPassword?.message ?? serverErrors.currentPassword}
-              hint="Confirm it's you before changing your sign-in email."
-            >
-              <Input
-                id="emailCurrentPassword"
-                type="password"
-                autoComplete="current-password"
-                {...register("currentPassword")}
-              />
+        <form id={formId} onSubmit={(e) => void onSubmit(e)} noValidate>
+          <EditableFieldset editing={mode.editing} className="grid gap-4">
+            <FormField label="Email" htmlFor="email" error={errors.email?.message ?? serverErrors.email}>
+              <Input id="email" type="email" autoComplete="email" {...register("email")} />
             </FormField>
-          )}
-          <Button
-            type="submit"
-            variant="outline"
-            loading={isLoading}
-            disabled={!changed}
-            className="justify-self-start"
-          >
-            Change email
-          </Button>
+            {mode.editing && changed && (
+              <FormField
+                label="Current password"
+                htmlFor="emailCurrentPassword"
+                error={errors.currentPassword?.message ?? serverErrors.currentPassword}
+                hint="Confirm it's you before changing your sign-in email."
+              >
+                <Input
+                  id="emailCurrentPassword"
+                  type="password"
+                  autoComplete="current-password"
+                  {...register("currentPassword")}
+                />
+              </FormField>
+            )}
+          </EditableFieldset>
         </form>
       </CardContent>
+      <DiscardChangesDialog {...mode.discardDialog} />
     </Card>
   );
 };
 
 const PasswordCard = () => {
   const [changePassword, { isLoading }] = useChangePasswordMutation();
+  const formId = useId();
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
-  } = useForm<ChangePasswordValues>({ resolver: zodResolver(changePasswordSchema) });
+    formState: { errors, isDirty },
+  } = useForm<ChangePasswordValues>({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: { currentPassword: "", newPassword: "", confirmNewPassword: "" },
+  });
+  const restore = useCallback(() => reset(), [reset]);
+  const mode = useEditMode({ dirty: isDirty, onDiscard: restore });
 
   const onSubmit = handleSubmit(async (values) => {
     try {
       await changePassword(values).unwrap();
-      toast.success("Password updated. Other sessions were signed out.");
       reset();
+      mode.done();
+      toast.success("Password updated. Other sessions were signed out.");
     } catch (err) {
       toast.error(getErrorMessage(err));
     }
@@ -317,55 +369,77 @@ const PasswordCard = () => {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Password</CardTitle>
-        <CardDescription>Changing it signs out every other session.</CardDescription>
-      </CardHeader>
+      <SectionHeader
+        title="Password"
+        description="Changing it signs out every other session."
+        actions={
+          <EditActions
+            editing={mode.editing}
+            dirty={isDirty}
+            saving={isLoading}
+            onEdit={mode.edit}
+            onCancel={mode.cancel}
+            editLabel="Change password"
+            saveLabel="Update password"
+            form={formId}
+            size="sm"
+          />
+        }
+      />
       <CardContent>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4 sm:grid-cols-2" noValidate>
-          <FormField
-            label="Current password"
-            htmlFor="currentPassword"
-            error={errors.currentPassword?.message}
-            className="sm:col-span-2"
+        {mode.editing ? (
+          <form
+            id={formId}
+            onSubmit={(e) => void onSubmit(e)}
+            className="grid gap-4 sm:grid-cols-2"
+            noValidate
           >
-            <Input
-              id="currentPassword"
-              type="password"
-              autoComplete="current-password"
-              {...register("currentPassword")}
-            />
-          </FormField>
-          <FormField
-            label="New password"
-            htmlFor="newPassword"
-            error={errors.newPassword?.message}
-            hint="8+ characters with upper- and lowercase letters and a number."
-          >
-            <Input
-              id="newPassword"
-              type="password"
-              autoComplete="new-password"
-              {...register("newPassword")}
-            />
-          </FormField>
-          <FormField
-            label="Confirm new password"
-            htmlFor="confirmNewPassword"
-            error={errors.confirmNewPassword?.message}
-          >
-            <Input
-              id="confirmNewPassword"
-              type="password"
-              autoComplete="new-password"
-              {...register("confirmNewPassword")}
-            />
-          </FormField>
-          <Button type="submit" loading={isLoading} className="justify-self-start">
-            Update password
-          </Button>
-        </form>
+            <FormField
+              label="Current password"
+              htmlFor="currentPassword"
+              error={errors.currentPassword?.message}
+              className="sm:col-span-2"
+            >
+              <Input
+                id="currentPassword"
+                type="password"
+                autoComplete="current-password"
+                {...register("currentPassword")}
+              />
+            </FormField>
+            <FormField
+              label="New password"
+              htmlFor="newPassword"
+              error={errors.newPassword?.message}
+              hint="8+ characters with upper- and lowercase letters and a number."
+            >
+              <Input
+                id="newPassword"
+                type="password"
+                autoComplete="new-password"
+                {...register("newPassword")}
+              />
+            </FormField>
+            <FormField
+              label="Confirm new password"
+              htmlFor="confirmNewPassword"
+              error={errors.confirmNewPassword?.message}
+            >
+              <Input
+                id="confirmNewPassword"
+                type="password"
+                autoComplete="new-password"
+                {...register("confirmNewPassword")}
+              />
+            </FormField>
+          </form>
+        ) : (
+          <p className="font-mono text-sm tracking-widest text-muted-foreground" aria-label="Password hidden">
+            ••••••••••
+          </p>
+        )}
       </CardContent>
+      <DiscardChangesDialog {...mode.discardDialog} />
     </Card>
   );
 };

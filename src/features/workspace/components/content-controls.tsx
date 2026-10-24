@@ -1,4 +1,4 @@
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Eye, MoreHorizontal, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
 
@@ -56,7 +56,7 @@ export const PublishSwitch = ({
   );
 };
 
-/** Edit / delete menu with a named, confirmed delete. */
+/** Row menu: open (read-only first, "Edit" inside) and a named, confirmed delete. */
 export const RowActions = ({
   name,
   onEdit,
@@ -92,7 +92,7 @@ export const RowActions = ({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={onEdit}>
-            <Pencil /> Edit
+            <Eye /> View details
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => setConfirming(true)}

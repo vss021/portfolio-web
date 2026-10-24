@@ -10,11 +10,13 @@ import {
   StickyNote,
   Video,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 
 import { getErrorMessage } from "@/shared/api/errors";
+import { DiscardChangesDialog, EditActions } from "@/shared/components/edit-mode";
 import { ErrorState, LoadingState } from "@/shared/components/states";
+import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -138,36 +140,62 @@ const ActivityComposer = ({ leadId }: { leadId: string }) => {
 };
 
 const InternalNotes = ({ lead }: { lead: Lead }) => {
-  const [value, setValue] = useState(lead.internalNotes ?? "");
+  const saved = lead.internalNotes ?? "";
+  const [value, setValue] = useState(saved);
   const [update, { isLoading }] = useUpdateLeadMutation();
-  useEffect(() => setValue(lead.internalNotes ?? ""), [lead.internalNotes]);
-  const dirty = value !== (lead.internalNotes ?? "");
+  useEffect(() => setValue(saved), [saved]);
+  const dirty = value !== saved;
+  const restore = useCallback(() => setValue(saved), [saved]);
+  const mode = useEditMode({ dirty, onDiscard: restore });
+
+  const onSave = async () => {
+    try {
+      await update({ id: lead._id, internalNotes: value }).unwrap();
+      mode.done();
+      toast.success("Notes saved");
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
 
   return (
-    <div className="grid gap-2">
-      <Textarea
-        rows={3}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder="Private notes for the platform team"
-        aria-label="Internal notes"
-      />
-      {dirty && (
-        <Button
-          size="sm"
-          className="justify-self-end"
-          loading={isLoading}
-          onClick={() =>
-            void update({ id: lead._id, internalNotes: value })
-              .unwrap()
-              .then(() => toast.success("Notes saved"))
-              .catch((err: unknown) => toast.error(getErrorMessage(err)))
-          }
+    <section className="grid gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">Internal notes</h3>
+        <form
+          id={`notes-${lead._id}`}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void onSave();
+          }}
         >
-          Save notes
-        </Button>
+          <EditActions
+            editing={mode.editing}
+            dirty={dirty}
+            saving={isLoading}
+            onEdit={mode.edit}
+            onCancel={mode.cancel}
+            saveLabel="Save notes"
+            size="sm"
+          />
+        </form>
+      </div>
+      {mode.editing ? (
+        <Textarea
+          rows={4}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="Private notes for the platform team"
+          aria-label="Internal notes"
+          autoFocus
+        />
+      ) : (
+        <p className="whitespace-pre-wrap rounded-md bg-muted/35 p-3 text-sm">
+          {saved || <span className="text-muted-foreground">No notes yet.</span>}
+        </p>
       )}
-    </div>
+      <DiscardChangesDialog {...mode.discardDialog} />
+    </section>
   );
 };
 
@@ -286,10 +314,7 @@ export const LeadDrawer = ({ leadId, onClose, onMove, onProvision }: LeadDrawerP
             )}
 
             <Separator />
-            <section className="grid gap-2">
-              <h3 className="text-sm font-semibold">Internal notes</h3>
-              <InternalNotes lead={lead} />
-            </section>
+            <InternalNotes lead={lead} />
 
             <section className="grid gap-3">
               <h3 className="text-sm font-semibold">Activity</h3>

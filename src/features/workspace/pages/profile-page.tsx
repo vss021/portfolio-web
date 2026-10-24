@@ -1,16 +1,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { z } from "zod";
 
 import { getErrorMessage } from "@/shared/api/errors";
+import { DiscardChangesDialog, EditableFieldset, EditActions } from "@/shared/components/edit-mode";
 import { FileInput } from "@/shared/components/file-input";
 import { FormField } from "@/shared/components/form-field";
 import { PageHeader } from "@/shared/components/page-header";
 import { ErrorState, LoadingState } from "@/shared/components/states";
+import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { toFormData } from "@/shared/lib/utils";
-import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Switch } from "@/shared/ui/misc";
@@ -82,6 +83,14 @@ export const ProfilePage = () => {
     if (profile) reset(toValues(profile));
   }, [profile, reset]);
 
+  const dirty = isDirty || !!avatar || !!resume;
+  const discard = useCallback(() => {
+    if (profile) reset(toValues(profile));
+    setAvatar(null);
+    setResume(null);
+  }, [profile, reset]);
+  const mode = useEditMode({ dirty, onDiscard: discard });
+
   if (isLoading) return <LoadingState />;
   if (error || !profile) return <ErrorState error={error} onRetry={() => void refetch()} />;
 
@@ -90,6 +99,7 @@ export const ProfilePage = () => {
       await save(toFormData(values, { avatar, resume })).unwrap();
       setAvatar(null);
       setResume(null);
+      mode.done();
       toast.success("Profile saved");
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -104,13 +114,18 @@ export const ProfilePage = () => {
         title="Profile"
         description="Who you are on your public portfolio."
         actions={
-          <Button type="submit" loading={saving} disabled={!isDirty && !avatar && !resume}>
-            Save changes
-          </Button>
+          <EditActions
+            editing={mode.editing}
+            dirty={dirty}
+            saving={saving}
+            onEdit={mode.edit}
+            onCancel={mode.cancel}
+            editLabel="Edit profile"
+          />
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <EditableFieldset editing={mode.editing} className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <Card>
           <CardHeader>
             <CardTitle>About you</CardTitle>
@@ -149,6 +164,7 @@ export const ProfilePage = () => {
               currentUrl={profile.avatar?.url}
               value={avatar}
               onChange={setAvatar}
+              readOnly={!mode.editing}
               hint="Square image, up to 3 MB."
             />
             <FileInput
@@ -157,6 +173,7 @@ export const ProfilePage = () => {
               currentUrl={profile.resume?.url}
               value={resume}
               onChange={setResume}
+              readOnly={!mode.editing}
               preview="none"
               hint={
                 profile.resume?.url
@@ -230,7 +247,8 @@ export const ProfilePage = () => {
             </CardContent>
           </Card>
         </div>
-      </div>
+      </EditableFieldset>
+      <DiscardChangesDialog {...mode.discardDialog} />
     </form>
   );
 };

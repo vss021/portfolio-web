@@ -1,15 +1,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { z } from "zod";
 
 import { getErrorMessage } from "@/shared/api/errors";
+import { DiscardChangesDialog, EditableFieldset, EditActions } from "@/shared/components/edit-mode";
 import { FileInput } from "@/shared/components/file-input";
 import { FormField } from "@/shared/components/form-field";
 import { PageHeader } from "@/shared/components/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states";
+import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { toFormData } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
@@ -43,16 +45,25 @@ const SkillDialog = ({ skill, open, onClose }: { skill?: Skill; open: boolean; o
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) });
+
+  const restore = useCallback(() => {
+    reset({ title: skill?.title ?? "", proficiency: String(skill?.proficiency ?? 70) });
+    setIcon(null);
+    setIconError(undefined);
+  }, [skill, reset]);
+  const dirty = isDirty || !!icon;
+  // Existing skills open read-only ("Edit" unlocks them); a new skill is a create form.
+  const mode = useEditMode({ dirty, onDiscard: skill ? restore : onClose, startEditing: !skill });
+  const { reset: resetMode } = mode;
 
   useEffect(() => {
     if (open) {
-      reset({ title: skill?.title ?? "", proficiency: String(skill?.proficiency ?? 70) });
-      setIcon(null);
-      setIconError(undefined);
+      restore();
+      resetMode();
     }
-  }, [open, skill, reset]);
+  }, [open, restore, resetMode]);
 
   const onSubmit = handleSubmit(async (values) => {
     if (!skill && !icon) {
@@ -65,6 +76,7 @@ const SkillDialog = ({ skill, open, onClose }: { skill?: Skill; open: boolean; o
         : values;
       if (skill) await update({ id: skill._id, body }).unwrap();
       else await create(body).unwrap();
+      mode.done();
       toast.success(skill ? "Skill updated" : "Skill added");
       onClose();
     } catch (err) {
@@ -73,40 +85,48 @@ const SkillDialog = ({ skill, open, onClose }: { skill?: Skill; open: boolean; o
   });
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && mode.guard(onClose)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{skill ? "Edit skill" : "Add skill"}</DialogTitle>
+          <DialogTitle>{!skill ? "Add skill" : mode.editing ? "Edit skill" : "Skill details"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate>
-          <FormField label="Skill" htmlFor="title" required error={errors.title?.message}>
-            <Input id="title" placeholder="e.g. TypeScript" {...register("title")} />
-          </FormField>
-          <FormField label="Proficiency (0–100)" htmlFor="proficiency" error={errors.proficiency?.message}>
-            <Input id="proficiency" type="number" min={0} max={100} {...register("proficiency")} />
-          </FormField>
-          <FileInput
-            label={skill ? "Icon" : "Icon *"}
-            accept={ICON_ACCEPT}
-            currentUrl={skill?.svg.url}
-            value={icon}
-            onChange={(f) => {
-              setIcon(f);
-              setIconError(undefined);
-            }}
-            error={iconError}
-            hint="SVG or PNG, up to 1 MB."
-          />
+          <EditableFieldset editing={mode.editing} className="grid gap-4">
+            <FormField label="Skill" htmlFor="title" required error={errors.title?.message}>
+              <Input id="title" placeholder="e.g. TypeScript" {...register("title")} />
+            </FormField>
+            <FormField label="Proficiency (0–100)" htmlFor="proficiency" error={errors.proficiency?.message}>
+              <Input id="proficiency" type="number" min={0} max={100} {...register("proficiency")} />
+            </FormField>
+            <FileInput
+              label={skill ? "Icon" : "Icon *"}
+              accept={ICON_ACCEPT}
+              currentUrl={skill?.svg.url}
+              value={icon}
+              onChange={(f) => {
+                setIcon(f);
+                setIconError(undefined);
+              }}
+              error={iconError}
+              hint="SVG or PNG, up to 1 MB."
+              readOnly={!mode.editing}
+            />
+          </EditableFieldset>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={createState.isLoading || updateState.isLoading}>
-              {skill ? "Save" : "Add skill"}
-            </Button>
+            <EditActions
+              editing={mode.editing}
+              dirty={dirty}
+              saving={createState.isLoading || updateState.isLoading}
+              onEdit={mode.edit}
+              onCancel={mode.cancel}
+              onClose={onClose}
+              saveLabel={skill ? "Save changes" : "Add skill"}
+              alwaysShowSave={!skill}
+            />
           </DialogFooter>
         </form>
       </DialogContent>
+      <DiscardChangesDialog {...mode.discardDialog} />
     </Dialog>
   );
 };
