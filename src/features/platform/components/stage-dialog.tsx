@@ -90,7 +90,8 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      {/* Wider for the demo step: the calendar and time slots sit side by side. */}
+      <DialogContent className={req.demoSchedule ? "max-w-2xl" : undefined}>
         <DialogHeader>
           <DialogTitle>
             {resume ? "Resume" : "Move"} {lead.name}
@@ -117,9 +118,10 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
                 label="Demo date & time"
                 htmlFor="scheduledAt"
                 required
-                hint={`Choose a day, then a time slot (${userTimezone()}).`}
+                hint="Choose a day, then a time slot."
               >
                 <DateTimePicker
+                  inline
                   id="scheduledAt"
                   value={scheduledAt}
                   onChange={setScheduledAt}

@@ -1,5 +1,5 @@
 import { CalendarDays, Clock, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { userTimezone } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
@@ -24,7 +24,17 @@ interface DateTimePickerProps {
   leadMinutes?: number;
   /** Furthest selectable day, in days from today. */
   maxDays?: number;
+  /**
+   * Show the calendar and time slots directly instead of in a popover. Use it
+   * inside dialogs: a modal dialog locks scrolling and focus outside itself,
+   * which makes a popover's time list unusable.
+   */
+  inline?: boolean;
 }
+
+type SlotOptions = Required<
+  Pick<DateTimePickerProps, "startHour" | "endHour" | "stepMinutes" | "leadMinutes">
+>;
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const sameDay = (a: Date, b: Date) => startOfDay(a).getTime() === startOfDay(b).getTime();
@@ -33,27 +43,33 @@ const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "n
 const longDateLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" });
 const timeLabel = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
-/**
- * Calendar + time-slot picker in a popover. Past days and past slots are
- * disabled; the value is emitted as an ISO string in the user's timezone.
- */
-export const DateTimePicker = ({
-  id,
+/** Calendar on the left, time slots of the chosen day on the right. */
+const DateTimePanel = ({
   value,
   onChange,
-  onBlur,
-  placeholder = "Pick a date and time",
-  invalid = false,
-  describedBy,
-  startHour = 9,
-  endHour = 20,
-  stepMinutes = 30,
-  leadMinutes = 60,
-  maxDays = 365,
-}: DateTimePickerProps) => {
-  const [open, setOpen] = useState(false);
+  onPicked,
+  maxDays,
+  startHour,
+  endHour,
+  stepMinutes,
+  leadMinutes,
+  className,
+}: SlotOptions & {
+  value: string;
+  onChange: (iso: string) => void;
+  /** Called after a time slot is chosen (the popover closes itself). */
+  onPicked?: () => void;
+  maxDays: number;
+  className?: string;
+}) => {
   const selected = value ? new Date(value) : undefined;
   const [day, setDay] = useState<Date | undefined>(selected && startOfDay(selected));
+
+  // Follow the value when it is set from outside (e.g. a dialog prefilling a saved time).
+  const selectedTime = selected?.getTime();
+  useEffect(() => {
+    if (selectedTime !== undefined) setDay(startOfDay(new Date(selectedTime)));
+  }, [selectedTime]);
 
   const today = startOfDay(new Date());
   const lastDay = new Date(today.getTime() + maxDays * 86_400_000);
@@ -93,10 +109,110 @@ export const DateTimePicker = ({
     }
   };
 
-  const pickSlot = (at: Date) => {
-    onChange(at.toISOString());
-    setOpen(false);
-  };
+  return (
+    <div className={cn("flex flex-col", className)}>
+      <div className="flex flex-col sm:flex-row">
+        <Calendar
+          mode="single"
+          selected={day}
+          onSelect={pickDay}
+          defaultMonth={day ?? today}
+          startMonth={today}
+          endMonth={lastDay}
+          disabled={[{ before: today }, { after: lastDay }]}
+          weekStartsOn={1}
+        />
+
+        <div className="flex w-full flex-col border-t sm:w-52 sm:border-l sm:border-t-0">
+          <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
+            <Clock className="h-4 w-4 text-muted-foreground" />
+            {day ? longDateLabel.format(day) : "Time"}
+          </div>
+          <div className="scrollbar-subtle max-h-64 flex-1 overflow-y-auto overscroll-contain p-3 sm:max-h-[280px]">
+            {!day ? (
+              <p className="px-1 py-6 text-center text-sm text-muted-foreground">Pick a date first.</p>
+            ) : noSlotsLeft ? (
+              <p className="px-1 py-6 text-center text-sm text-muted-foreground">
+                No times left {sameDay(day, today) ? "today" : "on this day"}. Try another date.
+              </p>
+            ) : (
+              <div role="listbox" aria-label="Time" className="grid grid-cols-3 gap-2 sm:grid-cols-2">
+                {slots.map(({ at, disabled }) => {
+                  const active = selected?.getTime() === at.getTime();
+                  return (
+                    <Button
+                      key={at.getTime()}
+                      type="button"
+                      size="sm"
+                      role="option"
+                      aria-selected={active}
+                      variant={active ? "default" : "outline"}
+                      disabled={disabled}
+                      onClick={() => {
+                        onChange(at.toISOString());
+                        onPicked?.();
+                      }}
+                      className="h-9 font-normal tabular-nums"
+                    >
+                      {timeLabel.format(at)}
+                    </Button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+      <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">Times shown in {userTimezone()}</p>
+    </div>
+  );
+};
+
+/**
+ * Date + time-slot picker. Past days and slots are disabled; the value is an
+ * ISO string in the user's timezone. Popover by default, `inline` in dialogs.
+ */
+export const DateTimePicker = ({
+  id,
+  value,
+  onChange,
+  onBlur,
+  placeholder = "Pick a date and time",
+  invalid = false,
+  describedBy,
+  startHour = 9,
+  endHour = 20,
+  stepMinutes = 30,
+  leadMinutes = 60,
+  maxDays = 365,
+  inline = false,
+}: DateTimePickerProps) => {
+  const [open, setOpen] = useState(false);
+  const selected = value ? new Date(value) : undefined;
+  const panel = { value, onChange, maxDays, startHour, endHour, stepMinutes, leadMinutes };
+
+  if (inline) {
+    return (
+      <div
+        id={id}
+        role="group"
+        aria-describedby={describedBy}
+        className={cn("overflow-hidden rounded-lg border", invalid && "border-destructive")}
+      >
+        <div className="flex items-center gap-2.5 border-b bg-muted/30 px-4 py-2.5 text-sm">
+          <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />
+          {selected ? (
+            <span className="font-medium">
+              {longDateLabel.format(selected)} · {timeLabel.format(selected)}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">{placeholder}</span>
+          )}
+        </div>
+        <DateTimePanel {...panel} />
+      </div>
+    );
+  }
 
   return (
     <Popover
@@ -132,11 +248,8 @@ export const DateTimePicker = ({
         {selected && (
           <button
             type="button"
-            onClick={() => {
-              onChange("");
-              setDay(undefined);
-            }}
-            aria-label="Clear preferred time"
+            onClick={() => onChange("")}
+            aria-label="Clear date and time"
             className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <X className="h-4 w-4" />
@@ -145,55 +258,7 @@ export const DateTimePicker = ({
       </div>
 
       <PopoverContent className="w-auto max-w-[calc(100vw-2rem)]">
-        <div className="flex flex-col sm:flex-row">
-          <Calendar
-            mode="single"
-            selected={day}
-            onSelect={pickDay}
-            defaultMonth={day ?? today}
-            startMonth={today}
-            endMonth={lastDay}
-            disabled={[{ before: today }, { after: lastDay }]}
-            weekStartsOn={1}
-          />
-
-          <div className="flex w-full flex-col border-t sm:w-52 sm:border-l sm:border-t-0">
-            <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
-              <Clock className="h-4 w-4 text-muted-foreground" />
-              {day ? longDateLabel.format(day) : "Time"}
-            </div>
-            <div className="max-h-64 flex-1 overflow-y-auto p-3 sm:max-h-[280px]">
-              {!day ? (
-                <p className="px-1 py-6 text-center text-sm text-muted-foreground">Pick a date first.</p>
-              ) : noSlotsLeft ? (
-                <p className="px-1 py-6 text-center text-sm text-muted-foreground">
-                  No times left {sameDay(day, today) ? "today" : "on this day"}. Try another date.
-                </p>
-              ) : (
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-2">
-                  {slots.map(({ at, disabled }) => {
-                    const active = selected?.getTime() === at.getTime();
-                    return (
-                      <Button
-                        key={at.getTime()}
-                        type="button"
-                        size="sm"
-                        variant={active ? "default" : "outline"}
-                        disabled={disabled}
-                        aria-pressed={active}
-                        onClick={() => pickSlot(at)}
-                        className="h-9 font-normal tabular-nums"
-                      >
-                        {timeLabel.format(at)}
-                      </Button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-        <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">Times shown in {userTimezone()}</p>
+        <DateTimePanel {...panel} onPicked={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
   );
