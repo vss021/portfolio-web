@@ -1,4 +1,4 @@
-import { ChevronDown, History, Rocket, StickyNote } from "lucide-react";
+import { ChevronDown, History, StickyNote } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { DetailPanel } from "@/shared/components/detail-panel";
@@ -18,13 +18,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { type Lead, useLeadQuery } from "../api";
 import { allowedTargets, DEMO_STATUS_LABEL, isResume, type LeadStage, STAGES } from "../lifecycle";
 import { StageBadge } from "./badges";
+import { InvitationStatus } from "./invitation-status";
 import { ActivityTab, NotesTab } from "./lead-timeline";
 
 interface LeadDrawerProps {
   leadId: string | undefined;
   onClose: () => void;
   onMove: (lead: Lead, to: LeadStage) => void;
-  onProvision: (lead: Lead) => void;
 }
 
 const Detail = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -41,9 +41,9 @@ const Count = ({ n }: { n: number }) => (
 );
 
 /** Lead details (right-side panel, back arrow): request, demo, actions, notes and full activity history. */
-export const LeadDrawer = ({ leadId, onClose, onMove, onProvision }: LeadDrawerProps) => {
+export const LeadDrawer = ({ leadId, onClose, onMove }: LeadDrawerProps) => {
   const { data: lead, isLoading, error, refetch } = useLeadQuery(leadId ?? "", { skip: !leadId });
-  const targets = lead ? allowedTargets(lead).filter((t) => t !== "completed") : [];
+  const targets = lead ? allowedTargets(lead) : [];
 
   return (
     <DetailPanel
@@ -66,13 +66,10 @@ export const LeadDrawer = ({ leadId, onClose, onMove, onProvision }: LeadDrawerP
             {lead.flags.includes("possible_duplicate") && <Badge variant="outline">Possible duplicate</Badge>}
           </div>
 
-          {(lead.stage === "approved" || targets.length > 0) && (
+          {lead.stage === "approved" && <InvitationStatus lead={lead} />}
+
+          {targets.length > 0 && (
             <div className="flex flex-wrap gap-2">
-              {lead.stage === "approved" && (
-                <Button onClick={() => onProvision(lead)}>
-                  <Rocket /> Provision workspace
-                </Button>
-              )}
               {targets.length > 0 && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -134,7 +131,9 @@ export const LeadDrawer = ({ leadId, onClose, onMove, onProvision }: LeadDrawerP
 
           {lead.tenantId && (
             <section className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
-              Workspace provisioned {formatRelative(lead.provisionedAt)}. Manage it on the Tenants page.
+              The client accepted the invitation{" "}
+              {formatRelative(lead.invitation?.acceptedAt ?? lead.provisionedAt)} and their workspace was
+              created. Manage it on the Tenants page.
             </section>
           )}
 

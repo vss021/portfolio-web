@@ -253,7 +253,10 @@ export const TenantsPage = () => {
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : !data?.items.length ? (
-        <EmptyState title="No tenants found" description="Provision an approved lead to create one." />
+        <EmptyState
+          title="No tenants found"
+          description="A workspace appears here when a client accepts their invitation."
+        />
       ) : (
         <Card className={isFetching ? "opacity-70 transition-opacity" : undefined}>
           <Table>

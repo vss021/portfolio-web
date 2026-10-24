@@ -76,7 +76,7 @@ export const PlatformOverviewPage = () => {
           loading={isLoading}
         />
         <Kpi
-          label="Awaiting provisioning"
+          label="Awaiting client acceptance"
           value={c?.approved}
           icon={Rocket}
           to="/dashboard/onboarding?view=table&stage=approved"

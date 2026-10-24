@@ -18,6 +18,7 @@ const settings = () => import("@/features/settings");
 
 export const BookingPage = page(booking, "BookingPage");
 export const PrivacyPage = page(booking, "PrivacyPage");
+export const InvitePage = page(booking, "InvitePage");
 
 export const OnboardingPage = page(platform, "OnboardingPage");
 export const TenantsPage = page(platform, "TenantsPage");

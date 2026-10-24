@@ -15,7 +15,6 @@ import { type Lead, useLeadBoardQuery, useLeadsQuery } from "../api";
 import { LeadBoard } from "../components/lead-board";
 import { LeadDrawer } from "../components/lead-drawer";
 import { LeadTable } from "../components/lead-table";
-import { ProvisionDialog } from "../components/provision-dialog";
 import { StageDialog } from "../components/stage-dialog";
 import { type LeadStage, STAGE_ORDER, STAGES } from "../lifecycle";
 
@@ -39,7 +38,6 @@ export const OnboardingPage = () => {
   const [sort, setSort] = useState("-createdAt");
 
   const [moving, setMoving] = useState<{ lead: Lead; to: LeadStage }>();
-  const [provisioning, setProvisioning] = useState<Lead>();
 
   const update = (changes: Record<string, string | undefined>) =>
     setParams(
@@ -57,10 +55,7 @@ export const OnboardingPage = () => {
   const board = useLeadBoardQuery({ q }, { skip: view !== "board" });
   const table = useLeadsQuery({ q, stage, page, sort, limit: 25 }, { skip: view !== "table" });
 
-  const onMove = (lead: Lead, to: LeadStage) => {
-    if (to === "completed") setProvisioning(lead);
-    else setMoving({ lead, to });
-  };
+  const onMove = (lead: Lead, to: LeadStage) => setMoving({ lead, to });
   const openLead = (lead: Lead) => update({ lead: lead._id });
 
   const copyBookingLink = async () => {
@@ -150,14 +145,8 @@ export const OnboardingPage = () => {
         </TabsContent>
       </Tabs>
 
-      <LeadDrawer
-        leadId={openLeadId}
-        onClose={() => update({ lead: undefined })}
-        onMove={onMove}
-        onProvision={setProvisioning}
-      />
+      <LeadDrawer leadId={openLeadId} onClose={() => update({ lead: undefined })} onMove={onMove} />
       <StageDialog lead={moving?.lead} to={moving?.to} onClose={() => setMoving(undefined)} />
-      <ProvisionDialog lead={provisioning} onClose={() => setProvisioning(undefined)} />
     </div>
   );
 };

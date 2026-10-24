@@ -11,6 +11,7 @@ import { DashboardLayout } from "./layouts/dashboard-layout";
 import { PublicLayout } from "./layouts/public-layout";
 import {
   BookingPage,
+  InvitePage,
   MessagesPage,
   OnboardingPage,
   PrivacyPage,
@@ -42,6 +43,15 @@ export const router = createBrowserRouter(
           element: (
             <Suspense fallback={<LoadingState className="min-h-[60vh]" />}>
               <BookingPage />
+            </Suspense>
+          ),
+        },
+        {
+          // Emailed on approval: the client accepts and their workspace is created.
+          path: "/invite/:token",
+          element: (
+            <Suspense fallback={<LoadingState className="min-h-[60vh]" />}>
+              <InvitePage />
             </Suspense>
           ),
         },

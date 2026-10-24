@@ -163,8 +163,9 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
               <span>
                 {to === "demo"
                   ? "An invitation with the date, time and meeting link is emailed to "
-                  : "An approval email is sent to "}
+                  : "An invitation to accept is emailed to "}
                 <span className="font-medium text-foreground">{lead.email}</span>.
+                {to === "approved" && " The lead moves to Completed only when they accept it."}
               </span>
             </p>
           )}

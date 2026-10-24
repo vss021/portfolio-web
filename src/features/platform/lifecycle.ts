@@ -36,11 +36,16 @@ export const STAGES: Record<LeadStage, StageMeta> = {
   demo: { label: "Demo", description: "Demo scheduled or done", badge: "warning", accent: "bg-amber-500" },
   approved: {
     label: "Approved",
-    description: "Ready to provision",
+    description: "Waiting for the client to accept",
     badge: "success",
     accent: "bg-emerald-500",
   },
-  completed: { label: "Completed", description: "Workspace live", badge: "default", accent: "bg-primary" },
+  completed: {
+    label: "Completed",
+    description: "Client accepted; workspace created",
+    badge: "default",
+    accent: "bg-primary",
+  },
   on_hold: { label: "On hold", description: "Paused by either side", badge: "muted", accent: "bg-slate-400" },
   no_response: {
     label: "No response",
@@ -68,7 +73,7 @@ export const STAGE_ORDER: LeadStage[] = [
 /**
  * Kanban columns: the onboarding pipeline only. Paused and closed leads
  * (on hold, no response, rejected, cancelled) live in the table view.
- * "Completed" is last and reachable only by provisioning an approved lead.
+ * "Completed" is last and filled only by the client accepting their invitation.
  */
 export const BOARD_STAGES: LeadStage[] = ["new_request", "contacted", "demo", "approved", "completed"];
 
@@ -88,8 +93,8 @@ const TRANSITIONS: Record<LeadStage, LeadStage[]> = {
 };
 
 /**
- * Stages a lead can move to right now. `completed` is included for approved
- * leads because provisioning completes them (handled by a dedicated dialog).
+ * Stages a lead can move to right now. Never `completed`: a lead completes
+ * only when the client accepts the invitation emailed on approval.
  */
 export const allowedTargets = (lead: {
   stage: LeadStage;
@@ -97,7 +102,6 @@ export const allowedTargets = (lead: {
 }): LeadStage[] => {
   const targets = [...TRANSITIONS[lead.stage]];
   if (PAUSED.includes(lead.stage) && lead.stageBeforePause) targets.unshift(lead.stageBeforePause);
-  if (lead.stage === "approved") targets.unshift("completed");
   return targets;
 };
 

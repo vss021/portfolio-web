@@ -123,13 +123,13 @@ Saved data is shown read-only first. The user must choose to edit it, and leavin
   - **Responsive:** large screens show 5 equal columns, tablets scroll columns sideways with snapping, and phones get a stage switcher with one full-width list (tap a card, then move it from the drawer).
   - Dragging a card dims every column it may not move to. The allowed moves come from `lifecycle.ts`, which mirrors the backend's `lead.policy.ts`.
   - Dropping opens `StageDialog`, which collects exactly what the target stage requires: a contact note, the demo date, the demo outcome, or a reason.
-  - Dropping an approved lead on _Completed_ opens `ProvisionDialog`.
+  - Nothing can be dropped on _Completed_: a lead completes only when the client accepts the invitation emailed on approval.
   - Keyboard: Enter opens a card, Space starts a keyboard drag.
 - **Table** (`lead-table.tsx`): sortable columns, stage filter, search and pagination. _+N more_ in a board column jumps to the table filtered to that stage.
 - **Lead details** (`lead-drawer.tsx`, a `DetailPanel`):
   - request details and demo info;
   - the "Move to…" menu, listing allowed stages only;
-  - provisioning;
+  - for approved leads, the invitation status (sent, expires, expired) with **Resend invitation** (`invitation-status.tsx`);
   - **Activity** and **Notes** tabs (`lead-timeline.tsx`), both built on one shared composer (Ctrl/⌘ + Enter saves) and the same entry style:
     - **Activity**: log a call, email, meeting or other activity, then the append-only timeline (icon per type, who, when, stage changes as badges).
     - **Notes**: any number of private notes, pinned first, each with author and time. Pin, edit (view-first edit mode, kept mounted across tab switches) or delete (confirmed).
@@ -143,7 +143,11 @@ Every "details" view uses `shared/components/detail-panel.tsx`:
 - **Closing**: back, Esc and clicking the dimmed page all call `onBack`, which can ask first when there are unsaved edits.
 - **Used by**: lead details, and the Skill, Timeline and Tool panels (their footer holds the edit actions).
 - **Not used by**: confirmations and one-step actions (stage change, provisioning, tenant status, key rotation), which stay centered dialogs.
-- **Provisioning result**: the temporary password and publishable key are shown **once** with copy buttons, and the dialog can't be dismissed by clicking outside.
+- **Client invitation** (`features/booking/invite-page.tsx`, route `/invite/:token`, public):
+  - The approval email links here. The page shows the workspace name, sign-in email and expiry, plus **Accept invitation**.
+  - Accepting creates the workspace, completes the lead and emails the sign-in details (temporary password plus login link). The page then offers **Go to sign in**.
+  - Expired, already used or withdrawn links show a clear message with Sign in and Home buttons.
+  - Admins never see or hand over the password.
 
 ## Settings and panel preferences
 

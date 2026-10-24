@@ -57,6 +57,8 @@ export interface Lead {
   closedReason?: string;
   tenantId?: string;
   provisionedAt?: string;
+  /** Emailed on approval; the client accepting it creates the workspace and completes the lead. */
+  invitation?: { sentAt?: string; expiresAt?: string; acceptedAt?: string };
   activities?: LeadActivity[];
   notes?: LeadNote[];
   createdAt: string;
@@ -75,23 +77,6 @@ export interface ChangeStageInput {
   reason?: string;
   note?: string;
   demo?: LeadDemo;
-}
-
-export interface ProvisionInput {
-  id: string;
-  tenantName: string;
-  tenantSlug: string;
-  adminName?: string;
-  adminEmail?: string;
-}
-
-export interface ProvisionResult {
-  lead: Lead;
-  tenant: { id: string; name: string; slug: string };
-  credentials: { email: string; temporaryPassword: string };
-  publishableKey: string;
-  /** Whether the sign-in email (temporary password + login link) reached the mail server. */
-  emailed: boolean;
 }
 
 export type TenantStatus = "provisioning" | "active" | "suspended" | "offboarding" | "archived";
@@ -178,10 +163,11 @@ export const platformApi = baseApi.injectEndpoints({
       transformResponse: unwrap<Lead>,
       invalidatesTags: (_r, _e, { id }) => [{ type: "Lead", id }],
     }),
-    provisionLead: build.mutation<ProvisionResult, ProvisionInput>({
-      query: ({ id, ...body }) => ({ url: `/admin/leads/${id}/provision`, method: "POST", body }),
-      transformResponse: unwrap<ProvisionResult>,
-      invalidatesTags: [...LEAD_TAGS, "PlatformTenant"],
+    /** A fresh invitation link for an approved lead (the previous one stops working). */
+    resendInvitation: build.mutation<Lead, string>({
+      query: (id) => ({ url: `/admin/leads/${id}/invitation`, method: "POST" }),
+      transformResponse: unwrap<Lead>,
+      invalidatesTags: (_r, _e, id) => [{ type: "Lead", id }],
     }),
 
     platformTenants: build.query<Paginated<PlatformTenant>, ListParams & { status?: TenantStatus }>({
@@ -219,7 +205,7 @@ export const {
   useAddLeadNoteMutation,
   useUpdateLeadNoteMutation,
   useDeleteLeadNoteMutation,
-  useProvisionLeadMutation,
+  useResendInvitationMutation,
   usePlatformTenantsQuery,
   useChangeTenantStatusMutation,
   useRotateTenantKeyMutation,
