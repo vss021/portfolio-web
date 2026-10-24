@@ -1,261 +1,153 @@
-import { zodResolver } from "@hookform/resolvers/zod";
-import { CalendarCheck, CheckCircle2, LayoutDashboard, Palette, Rocket } from "lucide-react";
-import { useMemo } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { CheckCircle2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { z } from "zod";
 
-import { apiErrorBody, getErrorMessage, getFieldErrors } from "@/shared/api/errors";
-import { FormField } from "@/shared/components/form-field";
 import { Container } from "@/shared/components/layout";
-import { toDateTimeLocal, userTimezone } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
-import { Input } from "@/shared/ui/input";
-import { Checkbox } from "@/shared/ui/misc";
-import { Textarea } from "@/shared/ui/textarea";
 
-import { useSubmitBookingMutation } from "./api";
+import { BookingForm, type BookingValues } from "./components/booking-form";
+import { NextSteps } from "./components/next-steps";
+import { BENEFITS } from "./content";
 
-const schema = z.object({
-  name: z.string().trim().min(2, "Please enter your name.").max(100),
-  email: z.email("Enter a valid email."),
-  phone: z.union([z.literal(""), z.string().regex(/^\+?[\d\s\-()]{7,20}$/, "Enter a valid phone number.")]),
-  portfolioName: z.string().trim().min(2, "What should your portfolio be called?").max(120),
-  profession: z.string().trim().max(120),
-  message: z.string().trim().max(3000),
-  preferredDemoAt: z
-    .string()
-    .refine((v) => !v || new Date(v).getTime() > Date.now(), "Choose a time in the future."),
-  consent: z.boolean().refine((v) => v, "Please accept the privacy notice to continue."),
-  /** Spam trap (see the hidden field below). */
-  trap: z.string(),
-});
-type Values = z.infer<typeof schema>;
+/** Outcome-focused intro (left column on desktop). */
+const Pitch = () => (
+  <div className="space-y-5">
+    <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">
+      Your portfolio starts here
+    </p>
+    <h1 className="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
+      Your work deserves a <span className="underline-gradient">better home</span>.
+    </h1>
+    <p className="max-w-md text-lg text-muted-foreground">
+      Request a portfolio workspace and bring your projects, skills and experience together in one place.
+    </p>
+  </div>
+);
 
-const EMPTY: Values = {
-  name: "",
-  email: "",
-  phone: "",
-  portfolioName: "",
-  profession: "",
-  message: "",
-  preferredDemoAt: "",
-  consent: false,
-  trap: "",
-};
+const Benefits = () => (
+  <ul className="grid gap-5">
+    {BENEFITS.map(({ icon: Icon, title, text }) => (
+      <li key={title} className="flex gap-3.5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-card text-primary">
+          <Icon className="h-4 w-4" />
+        </span>
+        <div>
+          <p className="text-sm font-medium">{title}</p>
+          <p className="text-sm text-muted-foreground">{text}</p>
+        </div>
+      </li>
+    ))}
+  </ul>
+);
 
-const BENEFITS = [
-  { icon: Palette, title: "Your own portfolio", text: "A fast, polished site you can share anywhere." },
-  {
-    icon: LayoutDashboard,
-    title: "Easy dashboard",
-    text: "Update projects, skills and experience yourself.",
-  },
-  { icon: Rocket, title: "We set it up", text: "We onboard you and hand over a ready workspace." },
-];
+/** Glowing surface shared by the form and the success state (reference: soft panel glow). */
+const Panel = ({ children }: { children: React.ReactNode }) => (
+  <div className="relative">
+    <div
+      aria-hidden
+      className="absolute -inset-px -z-10 rounded-2xl bg-gradient-to-b from-primary/40 via-primary/10 to-transparent opacity-70 blur-xl"
+    />
+    <div className="rounded-2xl border bg-card/80 p-6 shadow-2xl shadow-black/20 backdrop-blur sm:p-8">
+      {children}
+    </div>
+  </div>
+);
 
-/** "/booking": a prospect requests a demo. Creates a lead; never an account. */
+const Success = ({ values, onReset }: { values: BookingValues; onReset: () => void }) => (
+  <div className="space-y-6">
+    <div className="space-y-3">
+      <CheckCircle2 className="h-10 w-10 text-emerald-500" />
+      <h2 className="text-2xl font-semibold tracking-tight">Request received</h2>
+      <p className="text-muted-foreground">
+        Thanks, {values.name.split(" ")[0]}. We&apos;ll contact you at{" "}
+        <span className="font-medium text-foreground">{values.email}</span> about{" "}
+        <span className="font-medium text-foreground">{values.portfolioName}</span>.
+      </p>
+    </div>
+    <NextSteps completed={1} />
+    <div className="flex flex-wrap gap-3 border-t pt-6">
+      <Button asChild>
+        <Link to="/">Back to portfolio</Link>
+      </Button>
+      <Button variant="ghost" onClick={onReset}>
+        Submit another request
+      </Button>
+    </div>
+  </div>
+);
+
+/**
+ * "/booking": onboarding request. The platform reviews requests before a
+ * workspace is created (lead → call → approval → provisioning), so this
+ * collects only what's needed to start that conversation.
+ */
 export const BookingPage = () => {
-  const [submit, { isLoading, isSuccess, error, reset: resetMutation }] = useSubmitBookingMutation();
-  const {
-    register,
-    handleSubmit,
-    control,
-    reset: resetForm,
-    formState: { errors },
-  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: EMPTY });
+  const [submitted, setSubmitted] = useState<BookingValues>();
+  // Remount the form on "submit another" so every field and error is cleared.
+  const [formKey, setFormKey] = useState(0);
 
-  // Earliest selectable demo time: now (local), recomputed per mount.
-  const minDateTime = useMemo(() => toDateTimeLocal(new Date()), []);
-
-  const serverFieldErrors = getFieldErrors(error);
-  const fieldError = (name: keyof Values) => errors[name]?.message ?? serverFieldErrors[name];
-  const rateLimited = apiErrorBody(error)?.code === "RATE_LIMITED";
-
-  const onSubmit = handleSubmit(async ({ preferredDemoAt, phone, profession, message, trap, ...values }) => {
-    await submit({
-      ...values,
-      consent: true,
-      timezone: userTimezone(),
-      ...(phone && { phone }),
-      ...(profession && { profession }),
-      ...(message && { message }),
-      // The API calls the spam trap `website`; the DOM name avoids browser autofill.
-      ...(trap && { website: trap }),
-      ...(preferredDemoAt && { preferredDemoAt: new Date(preferredDemoAt).toISOString() }),
-    })
-      .unwrap()
-      .catch(() => undefined); // rendered from `error`
-  });
-
-  const startOver = () => {
-    resetForm(EMPTY);
-    resetMutation();
-  };
+  useEffect(() => {
+    document.title = "Request your portfolio workspace";
+  }, []);
 
   return (
-    <Container className="grid gap-10 py-12 lg:grid-cols-[1fr_1.2fr] lg:gap-16 lg:py-20">
-      <div className="space-y-8 lg:pt-6">
-        <div className="space-y-4">
-          <p className="text-sm font-semibold uppercase tracking-wider text-primary">Book a demo</p>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Get a portfolio like this one</h1>
-          <p className="text-lg text-muted-foreground">
-            Book a short demo. We&apos;ll walk you through the platform and set up your workspace.
-          </p>
-        </div>
-        <ul className="space-y-5">
-          {BENEFITS.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="flex gap-4">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Icon className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="font-medium">{title}</p>
-                <p className="text-sm text-muted-foreground">{text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
+    <div className="relative isolate overflow-hidden">
+      <div aria-hidden className="bg-grid absolute inset-0 -z-10" />
+      <div
+        aria-hidden
+        className="absolute left-1/2 top-24 -z-10 h-[480px] w-[900px] max-w-full -translate-x-1/2 rounded-full bg-primary/10 blur-3xl"
+      />
 
-      <Card>
-        {isSuccess ? (
-          <CardContent className="flex flex-col items-center gap-4 py-16 text-center">
-            <CheckCircle2 className="h-12 w-12 text-emerald-500" />
-            <h2 className="text-2xl font-semibold">Request received</h2>
-            <p className="max-w-sm text-muted-foreground">
-              Thanks! We&apos;ll contact you shortly to schedule your demo.
-            </p>
-            <div className="flex gap-3">
-              <Button variant="outline" onClick={startOver}>
-                Submit another
-              </Button>
-              <Button asChild>
-                <Link to="/">Back to portfolio</Link>
-              </Button>
+      <Container className="grid max-w-6xl items-start gap-10 py-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:py-24">
+        {/* Left: outcome + proof. On mobile the form follows the headline directly. */}
+        <div className="space-y-10 lg:sticky lg:top-28">
+          <Pitch />
+          <div className="hidden space-y-10 lg:block">
+            <Benefits />
+            <div className="space-y-4">
+              <p className="text-sm font-semibold">What happens next</p>
+              <NextSteps />
             </div>
-          </CardContent>
-        ) : (
-          <>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <CalendarCheck className="h-5 w-5 text-primary" /> Your details
-              </CardTitle>
-              <CardDescription>Takes under a minute. Fields marked * are required.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={(e) => void onSubmit(e)} className="relative grid gap-4" noValidate>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField label="Full name" htmlFor="name" required error={fieldError("name")}>
-                    <Input
-                      id="name"
-                      autoComplete="name"
-                      aria-invalid={!!fieldError("name")}
-                      {...register("name")}
-                    />
-                  </FormField>
-                  <FormField label="Email" htmlFor="email" required error={fieldError("email")}>
-                    <Input
-                      id="email"
-                      type="email"
-                      autoComplete="email"
-                      aria-invalid={!!fieldError("email")}
-                      {...register("email")}
-                    />
-                  </FormField>
-                  <FormField label="Phone" htmlFor="phone" error={fieldError("phone")}>
-                    <Input id="phone" type="tel" autoComplete="tel" {...register("phone")} />
-                  </FormField>
-                  <FormField label="Profession" htmlFor="profession" error={fieldError("profession")}>
-                    <Input id="profession" placeholder="e.g. Designer" {...register("profession")} />
-                  </FormField>
-                </div>
-                <FormField
-                  label="Portfolio / brand name"
-                  htmlFor="portfolioName"
-                  required
-                  error={fieldError("portfolioName")}
-                >
-                  <Input
-                    id="portfolioName"
-                    aria-invalid={!!fieldError("portfolioName")}
-                    {...register("portfolioName")}
-                  />
-                </FormField>
-                <FormField
-                  label="Preferred demo time"
-                  htmlFor="preferredDemoAt"
-                  hint={`Optional. Your timezone: ${userTimezone()}`}
-                  error={fieldError("preferredDemoAt")}
-                >
-                  <Input
-                    id="preferredDemoAt"
-                    type="datetime-local"
-                    min={minDateTime}
-                    {...register("preferredDemoAt")}
-                  />
-                </FormField>
-                <FormField label="Anything we should know?" htmlFor="message" error={fieldError("message")}>
-                  <Textarea id="message" rows={4} {...register("message")} />
-                </FormField>
+          </div>
+        </div>
 
-                {/*
-                  Spam trap: invisible to people and skipped by keyboard and screen
-                  readers. Its name avoids words browsers autofill (url, website, company),
-                  so real users never trip it by accident.
-                */}
-                <div aria-hidden className="absolute -left-[9999px] top-0 h-px w-px overflow-hidden">
-                  <label htmlFor="hp-field">Leave this field empty</label>
-                  <input id="hp-field" tabIndex={-1} autoComplete="off" {...register("trap")} />
-                </div>
+        <Panel>
+          {submitted ? (
+            <Success
+              values={submitted}
+              onReset={() => {
+                setSubmitted(undefined);
+                setFormKey((k) => k + 1);
+              }}
+            />
+          ) : (
+            <div className="space-y-6">
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-semibold tracking-tight">Request your workspace</h2>
+                <p className="text-sm text-muted-foreground">
+                  Start with three details. You can customise everything later.
+                </p>
+              </div>
+              <BookingForm key={formKey} onSuccess={setSubmitted} />
+              <p className="text-center text-sm text-muted-foreground">
+                Already have a workspace?{" "}
+                <Link to="/login" className="font-medium text-foreground underline-offset-4 hover:underline">
+                  Sign in
+                </Link>
+              </p>
+            </div>
+          )}
+        </Panel>
 
-                <Controller
-                  control={control}
-                  name="consent"
-                  render={({ field }) => (
-                    <div className="grid gap-1.5">
-                      <div className="flex items-start gap-3">
-                        <Checkbox
-                          id="consent"
-                          checked={field.value}
-                          onCheckedChange={(checked) => field.onChange(checked === true)}
-                          aria-invalid={!!fieldError("consent")}
-                          className="mt-0.5"
-                        />
-                        <label htmlFor="consent" className="text-sm leading-snug text-muted-foreground">
-                          I agree that my details are stored and used to contact me about this request.
-                        </label>
-                      </div>
-                      {fieldError("consent") && (
-                        <p role="alert" className="text-xs text-destructive">
-                          {fieldError("consent")}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                />
-
-                {error && !Object.keys(serverFieldErrors).length && (
-                  <p
-                    role="alert"
-                    className={
-                      rateLimited
-                        ? "rounded-md bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400"
-                        : "rounded-md bg-destructive/10 p-3 text-sm text-destructive"
-                    }
-                  >
-                    {getErrorMessage(error)}
-                  </p>
-                )}
-                <Button type="submit" size="lg" loading={isLoading}>
-                  Request my demo
-                </Button>
-              </form>
-            </CardContent>
-          </>
-        )}
-      </Card>
-    </Container>
+        {/* Mobile: benefits and steps after the form. */}
+        <div className="space-y-10 lg:hidden">
+          <Benefits />
+          <div className="space-y-4">
+            <p className="text-sm font-semibold">What happens next</p>
+            <NextSteps />
+          </div>
+        </div>
+      </Container>
+    </div>
   );
 };

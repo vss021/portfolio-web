@@ -13,6 +13,7 @@ import {
   BookingPage,
   MessagesPage,
   OnboardingPage,
+  PrivacyPage,
   ProfilePage,
   ProjectEditorPage,
   ProjectsPage,
@@ -27,7 +28,7 @@ import { NotFound } from "./pages/not-found";
 const P = PERMISSIONS;
 
 export const router = createBrowserRouter([
-  // Public site: portfolio, project pages, booking (shared header + footer)
+  // Public site: portfolio, project pages, booking, privacy (shared header + footer)
   {
     element: <PublicLayout />,
     children: [
@@ -38,6 +39,14 @@ export const router = createBrowserRouter([
         element: (
           <Suspense fallback={<LoadingState className="min-h-[60vh]" />}>
             <BookingPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: "/privacy",
+        element: (
+          <Suspense fallback={<LoadingState className="min-h-[60vh]" />}>
+            <PrivacyPage />
           </Suspense>
         ),
       },

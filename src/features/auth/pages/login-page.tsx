@@ -48,9 +48,9 @@ export const LoginPage = () => {
       description="Manage your portfolio or the platform."
       footer={
         <>
-          Want a portfolio like this?{" "}
+          New here?{" "}
           <Link to="/booking" className="font-medium text-foreground underline-offset-4 hover:underline">
-            Book a demo
+            Request a workspace
           </Link>
         </>
       }

@@ -56,7 +56,7 @@ export const SiteHeader = () => {
               to="/booking"
               className={({ isActive }) => cn(isActive && "pointer-events-none opacity-80")}
             >
-              Book a demo
+              Get started
             </NavLink>
           </Button>
         </div>

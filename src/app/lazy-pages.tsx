@@ -13,7 +13,10 @@ const page = <M extends Record<string, unknown>>(
 const platform = () => import("@/features/platform");
 const workspace = () => import("@/features/workspace");
 
-export const BookingPage = page(() => import("@/features/booking"), "BookingPage");
+const booking = () => import("@/features/booking");
+
+export const BookingPage = page(booking, "BookingPage");
+export const PrivacyPage = page(booking, "PrivacyPage");
 
 export const OnboardingPage = page(platform, "OnboardingPage");
 export const TenantsPage = page(platform, "TenantsPage");
