@@ -1,50 +1,45 @@
+import { Github, Linkedin, Mail } from "lucide-react";
 import { Link } from "react-router-dom";
+
+import { Container } from "@/shared/components/layout";
+import { env } from "@/shared/config/env";
+import { Button } from "@/shared/ui/button";
 
 import { useProfileQuery } from "../api";
 
-/** Public site footer: links come from the profile; platform links for prospects and admins. */
+/** Footer shared by every public page. Links come from the profile. */
 export const SiteFooter = () => {
-  const { data: profile } = useProfileQuery();
+  const { data: profile } = useProfileQuery(undefined, { skip: !env.portfolioKey });
   const links = [
-    { label: "LinkedIn", href: profile?.linkedInURL },
-    { label: "GitHub", href: profile?.githubURL },
-    { label: "Email", href: profile?.contactEmail && `mailto:${profile.contactEmail}` },
-  ].filter((l): l is { label: string; href: string } => Boolean(l.href));
+    { label: "GitHub", href: profile?.githubURL, Icon: Github },
+    { label: "LinkedIn", href: profile?.linkedInURL, Icon: Linkedin },
+    { label: "Email", href: profile?.contactEmail && `mailto:${profile.contactEmail}`, Icon: Mail },
+  ].filter((l): l is { label: string; href: string; Icon: typeof Github } => Boolean(l.href));
 
   return (
-    <footer className="mx-auto mt-16 w-full max-w-[1050px] px-5 pb-8">
-      <hr className="border-t-2" />
-      <div className="mt-6 flex flex-col items-center gap-4 text-center">
-        <p className="text-tubeLight-effect justify-center text-2xl tracking-[8px]">Thanks for scrolling</p>
+    <footer className="border-t">
+      <Container className="flex flex-col gap-6 py-10 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <p className="font-semibold">{profile?.fullName ?? "Portfolio"}</p>
+          <p className="text-sm text-muted-foreground">
+            © {new Date().getFullYear()} · All rights reserved ·{" "}
+            <Link to="/booking" className="underline-offset-4 hover:text-foreground hover:underline">
+              Get a portfolio like this
+            </Link>
+          </p>
+        </div>
         {links.length > 0 && (
-          <nav aria-label="Social links" className="flex gap-6 text-sm">
-            {links.map((link) => (
-              <a
-                key={link.label}
-                href={link.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-muted-foreground hover:text-foreground"
-              >
-                {link.label}
-              </a>
+          <div className="flex gap-1">
+            {links.map(({ label, href, Icon }) => (
+              <Button key={label} asChild variant="ghost" size="icon" aria-label={label}>
+                <a href={href} target="_blank" rel="noopener noreferrer">
+                  <Icon />
+                </a>
+              </Button>
             ))}
-          </nav>
+          </div>
         )}
-        <p className="text-xs text-muted-foreground">
-          © {new Date().getFullYear()} {profile?.fullName ?? ""}. All rights reserved.
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Want a portfolio like this?{" "}
-          <Link to="/booking" className="font-medium text-foreground underline-offset-4 hover:underline">
-            Book a demo
-          </Link>
-          {" · "}
-          <Link to="/login" className="hover:text-foreground">
-            Sign in
-          </Link>
-        </p>
-      </div>
+      </Container>
     </footer>
   );
 };

@@ -27,24 +27,25 @@ import { NotFound } from "./pages/not-found";
 const P = PERMISSIONS;
 
 export const router = createBrowserRouter([
-  // Public portfolio
+  // Public site: portfolio, project pages, booking (shared header + footer)
   {
     element: <PublicLayout />,
     children: [
       { path: "/", element: <HomePage /> },
       { path: "/project/:slug", element: <ProjectPage /> },
+      {
+        path: "/booking",
+        element: (
+          <Suspense fallback={<LoadingState className="min-h-[60vh]" />}>
+            <BookingPage />
+          </Suspense>
+        ),
+      },
     ],
   },
 
-  // Public platform pages
-  {
-    path: "/booking",
-    element: (
-      <Suspense fallback={<LoadingState className="min-h-screen" />}>
-        <BookingPage />
-      </Suspense>
-    ),
-  },
+  // Auth pages
+
   { path: "/login", element: <LoginPage /> },
   { path: "/password/forgot", element: <ForgotPasswordPage /> },
   { path: "/password/reset/:token", element: <ResetPasswordPage /> },

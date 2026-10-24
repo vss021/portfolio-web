@@ -179,7 +179,7 @@ export const LeadBoard = ({ columns, loading, onOpen, onMove, onShowAll }: LeadB
       onDragEnd={onDragEnd}
       onDragCancel={() => setDragging(undefined)}
     >
-      <div className="flex gap-4 overflow-x-auto pb-4">
+      <div className="scrollbar-subtle flex gap-4 overflow-x-auto pb-4">
         {ordered.map((column) => (
           <Column
             key={column.stage}

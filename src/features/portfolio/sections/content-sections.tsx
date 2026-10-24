@@ -1,16 +1,21 @@
+import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { Section } from "@/shared/components/layout";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
-import { Skeleton } from "@/shared/ui/misc";
+import { Progress, Skeleton } from "@/shared/ui/misc";
 
 import { useProjectsQuery, useSkillsQuery, useTimelinesQuery, useToolsQuery } from "../api";
 import { personal } from "../config/personal";
-import { SectionTitle } from "./section-title";
 
-const GridSkeleton = ({ count = 6, className = "h-40" }: { count?: number; className?: string }) => (
-  <div className="grid grid-cols-2 gap-6 sm:grid-cols-3">
+/** Same hover treatment as dashboard cards. */
+const interactiveCard = "transition-colors hover:border-primary/50";
+
+const GridSkeleton = ({ count, className }: { count: number; className: string }) => (
+  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
     {Array.from({ length: count }, (_, i) => (
       <Skeleton key={i} className={className} />
     ))}
@@ -18,7 +23,7 @@ const GridSkeleton = ({ count = 6, className = "h-40" }: { count?: number; class
 );
 
 const SectionError = ({ what }: { what: string }) => (
-  <p className="text-center text-sm text-muted-foreground">Couldn&apos;t load {what} right now.</p>
+  <p className="text-sm text-muted-foreground">Couldn&apos;t load {what} right now.</p>
 );
 
 export const TimelineSection = () => {
@@ -26,51 +31,26 @@ export const TimelineSection = () => {
   if (!isLoading && !isError && !data?.items.length) return null;
 
   return (
-    <section id="timeline" aria-label="Timeline" className="mx-auto w-full max-w-screen-lg">
-      <SectionTitle>TIMELINE</SectionTitle>
-      {isLoading && <GridSkeleton count={3} className="h-20" />}
+    <Section id="experience" eyebrow="Journey" title="Experience & education">
+      {isLoading && <GridSkeleton count={2} className="h-24" />}
       {isError && <SectionError what="the timeline" />}
-      <ol className="relative border-l border-gray-700">
+      <ol className="relative space-y-8 border-l pl-8">
         {data?.items.map((item) => (
-          <li key={item._id} className="mb-10 ml-6">
-            <span className="absolute -left-3 flex h-6 w-6 items-center justify-center rounded-full bg-blue-900 ring-8 ring-background" />
-            <h3 className="mb-1 text-xl font-semibold">{item.title}</h3>
-            <time className="mb-2 block text-sm text-muted-foreground">
+          <li key={item._id} className="relative">
+            <span className="absolute -left-[37px] top-1.5 h-3 w-3 rounded-full bg-primary ring-4 ring-background" />
+            <p className="text-sm font-medium text-primary">
               {item.timeline.from} – {item.timeline.to ?? "Present"}
-            </time>
-            <p className="text-muted-foreground">{item.description}</p>
+            </p>
+            <h3 className="mt-1 text-lg font-semibold">{item.title}</h3>
+            <p className="mt-1 text-muted-foreground">{item.description}</p>
           </li>
         ))}
       </ol>
-    </section>
+    </Section>
   );
 };
 
-export const SkillsSection = () => {
-  const { data, isLoading, isError } = useSkillsQuery();
-  return (
-    <section id="skills" aria-label="Skills" className="w-full">
-      <SectionTitle>SKILLS</SectionTitle>
-      {isLoading && <GridSkeleton count={10} className="h-32" />}
-      {isError && <SectionError what="skills" />}
-      <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        {data?.items.map((skill) => (
-          <Card
-            key={skill._id}
-            className="flex flex-col items-center justify-center gap-3 p-6 transition-transform hover:scale-105 hover:border-blue-500"
-          >
-            {skill.svg?.url && (
-              <img src={skill.svg.url} alt="" className="h-16 w-auto object-contain sm:h-20" />
-            )}
-            <p className="text-center text-sm font-medium sm:text-base">{skill.title}</p>
-          </Card>
-        ))}
-      </div>
-    </section>
-  );
-};
-
-const PROJECTS_PREVIEW = 9;
+const PROJECTS_PREVIEW = 6;
 
 export const ProjectsSection = () => {
   const { data, isLoading, isError } = useProjectsQuery();
@@ -79,35 +59,76 @@ export const ProjectsSection = () => {
   const visible = showAll ? projects : projects.slice(0, PROJECTS_PREVIEW);
 
   return (
-    <section id="projects" aria-label="Projects" className="w-full">
-      <SectionTitle subtitle="Each project is a step towards mastering the craft.">MY PROJECTS</SectionTitle>
-      {isLoading && <GridSkeleton />}
+    <Section
+      id="projects"
+      eyebrow="Work"
+      title="Selected projects"
+      description="Things I've designed and built, from idea to deployment."
+    >
+      {isLoading && <GridSkeleton count={6} className="h-64" />}
       {isError && <SectionError what="projects" />}
-      <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {visible.map((project) => (
-          <Link
-            key={project._id}
-            to={`/project/${project.slug}`}
-            className="group relative block overflow-hidden rounded-lg shadow-md transition-shadow hover:shadow-lg"
-          >
-            <img
-              src={project.projectBanner?.url}
-              alt=""
-              className="h-48 w-full object-cover transition-transform group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-black/30 transition-colors group-hover:bg-black/50" />
-            <p className="absolute bottom-2 left-3 text-lg font-semibold text-white">{project.title}</p>
+          <Link key={project._id} to={`/project/${project.slug}`} className="group">
+            <Card className={`h-full overflow-hidden ${interactiveCard}`}>
+              <div className="aspect-video overflow-hidden bg-muted">
+                {project.projectBanner?.url && (
+                  <img
+                    src={project.projectBanner.url}
+                    alt=""
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                )}
+              </div>
+              <div className="space-y-2 p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="font-semibold">{project.title}</h3>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
+                </div>
+                <p className="line-clamp-2 text-sm text-muted-foreground">{project.description}</p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Badge variant="secondary">{project.stack}</Badge>
+                  {project.deployed === "Yes" && <Badge variant="success">Live</Badge>}
+                </div>
+              </div>
+            </Card>
           </Link>
         ))}
       </div>
       {projects.length > PROJECTS_PREVIEW && (
-        <div className="my-9 text-center">
-          <Button className="w-52" onClick={() => setShowAll((v) => !v)}>
-            {showAll ? "Show less" : "Show more"}
+        <div className="mt-10 text-center">
+          <Button variant="outline" onClick={() => setShowAll((v) => !v)}>
+            {showAll ? "Show fewer projects" : `Show all ${projects.length} projects`}
           </Button>
         </div>
       )}
-    </section>
+    </Section>
+  );
+};
+
+export const SkillsSection = () => {
+  const { data, isLoading, isError } = useSkillsQuery();
+  return (
+    <Section id="skills" eyebrow="Skills" title="What I work with">
+      {isLoading && <GridSkeleton count={8} className="h-24" />}
+      {isError && <SectionError what="skills" />}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {data?.items.map((skill) => (
+          <Card key={skill._id} className={`flex items-center gap-4 p-4 ${interactiveCard}`}>
+            {skill.svg?.url && (
+              <img src={skill.svg.url} alt="" className="h-10 w-10 shrink-0 object-contain" />
+            )}
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="truncate font-medium">{skill.title}</p>
+                <span className="text-xs text-muted-foreground">{skill.proficiency}%</span>
+              </div>
+              <Progress value={skill.proficiency} className="h-1.5" />
+            </div>
+          </Card>
+        ))}
+      </div>
+    </Section>
   );
 };
 
@@ -116,51 +137,48 @@ export const ToolsSection = () => {
   if (!isLoading && !isError && !data?.items.length) return null;
 
   return (
-    <section id="tools" aria-label="Tools and technologies" className="w-full">
-      <SectionTitle subtitle="Tools I build with every day.">TOOLS</SectionTitle>
-      {isLoading && <GridSkeleton count={5} className="h-32" />}
+    <Section id="tools" eyebrow="Toolbox" title="Tools I use every day">
+      {isLoading && <GridSkeleton count={6} className="h-20" />}
       {isError && <SectionError what="tools" />}
-      <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {data?.items.map((tool) => (
           <Card
             key={tool._id}
-            className="flex flex-col items-center justify-center gap-4 p-6 transition-transform hover:scale-105 hover:border-blue-500"
+            className={`flex flex-col items-center gap-3 p-5 text-center ${interactiveCard}`}
           >
-            {tool.svg?.url && <img src={tool.svg.url} alt="" className="h-16 w-auto sm:h-20" />}
-            <p className="text-center font-semibold">{tool.name}</p>
+            {tool.svg?.url && <img src={tool.svg.url} alt="" className="h-10 w-10 object-contain" />}
+            <p className="text-sm font-medium">{tool.name}</p>
           </Card>
         ))}
       </div>
-    </section>
+    </Section>
   );
 };
 
 export const CodingSection = () => (
-  <section id="coding" aria-label="Coding platforms" className="w-full">
-    <SectionTitle subtitle="Where I sharpen my problem-solving skills.">CODING</SectionTitle>
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+  <Section id="coding" eyebrow="Practice" title="Coding platforms">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {personal.codingPlatforms.map((platform) => (
-        <Card
+        <a
           key={platform.name}
-          className="flex flex-col items-center gap-4 p-7 transition-transform hover:scale-105 hover:border-blue-500"
+          href={platform.profileUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group"
         >
-          <a
-            href={platform.profileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex flex-col items-center gap-2"
-          >
-            <img
-              src={platform.icon}
-              alt=""
-              className="h-16 w-16 rounded-full border object-cover sm:h-20 sm:w-20"
-            />
-            <span className="text-lg font-semibold">{platform.name}</span>
-            <span className="text-sm text-muted-foreground">{platform.highlight}</span>
-          </a>
-          <p className="text-center text-sm text-muted-foreground">{platform.description}</p>
-        </Card>
+          <Card className={`flex h-full flex-col gap-4 p-5 ${interactiveCard}`}>
+            <div className="flex items-center gap-3">
+              <img src={platform.icon} alt="" className="h-10 w-10 rounded-full border object-cover" />
+              <div className="min-w-0">
+                <p className="font-semibold">{platform.name}</p>
+                <p className="text-xs text-primary">{platform.highlight}</p>
+              </div>
+              <ArrowUpRight className="ml-auto h-4 w-4 text-muted-foreground transition-colors group-hover:text-primary" />
+            </div>
+            <p className="text-sm text-muted-foreground">{platform.description}</p>
+          </Card>
+        </a>
       ))}
     </div>
-  </section>
+  </Section>
 );

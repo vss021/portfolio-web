@@ -33,16 +33,25 @@ export const HomePage = () => {
     );
   }
 
+  // Sections own their spacing and width; alternating backgrounds separate them.
   return (
-    <article className="mx-auto mt-10 flex w-full max-w-[1050px] flex-col gap-20 px-5 sm:mt-14 lg:mt-24">
+    <>
       <HeroSection profile={profile} loading={isLoading} />
+      <div className="bg-muted/30">
+        <AboutSection profile={profile} />
+      </div>
       <TimelineSection />
-      <AboutSection profile={profile} />
+      <div className="bg-muted/30">
+        <ProjectsSection />
+      </div>
       <SkillsSection />
-      <ProjectsSection />
-      <ToolsSection />
+      <div className="bg-muted/30">
+        <ToolsSection />
+      </div>
       <CodingSection />
-      <ContactSection />
-    </article>
+      <div className="bg-muted/30">
+        <ContactSection profile={profile} />
+      </div>
+    </>
   );
 };

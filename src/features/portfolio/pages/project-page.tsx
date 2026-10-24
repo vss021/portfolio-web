@@ -34,7 +34,7 @@ export const ProjectPage = () => {
     .filter(Boolean);
 
   return (
-    <article className="mx-auto w-full max-w-4xl space-y-8 px-5 py-10">
+    <article className="mx-auto w-full max-w-4xl space-y-8 px-4 py-12 sm:px-6">
       <Button asChild variant="ghost" className="-ml-3">
         <Link to="/#projects">
           <ArrowLeft /> Back to portfolio
