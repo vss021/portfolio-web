@@ -1,8 +1,7 @@
-import { Link, NavLink } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { Container } from "@/shared/components/layout";
 import { env } from "@/shared/config/env";
-import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 
 import { useProfileQuery } from "../api";
@@ -21,9 +20,14 @@ const initials = (name?: string) =>
     .map((part) => part.charAt(0).toUpperCase())
     .join("");
 
-/** Sticky top bar shared by every public page (portfolio, project, booking). */
+/**
+ * Sticky top bar shared by every public page (portfolio, project, booking).
+ * The portfolio pages stay free of platform links; the dashboard sign-in is
+ * offered only on the booking page.
+ */
 export const SiteHeader = () => {
   const { data: profile } = useProfileQuery(undefined, { skip: !env.portfolioKey });
+  const onBooking = useLocation().pathname.startsWith("/booking");
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -47,19 +51,13 @@ export const SiteHeader = () => {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/login">Sign in</Link>
-          </Button>
-          <Button asChild size="sm">
-            <NavLink
-              to="/booking"
-              className={({ isActive }) => cn(isActive && "pointer-events-none opacity-80")}
-            >
-              Get started
-            </NavLink>
-          </Button>
-        </div>
+        {onBooking && (
+          <div className="ml-auto">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/login">Sign in</Link>
+            </Button>
+          </div>
+        )}
       </Container>
     </header>
   );
