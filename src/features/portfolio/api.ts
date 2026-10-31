@@ -40,7 +40,10 @@ export interface PublicSkill {
 
 export interface PublicTimeline {
   _id: string;
+  kind?: "experience" | "education";
   title: string;
+  organization?: string;
+  organizationUrl?: string;
   description: string;
   timeline: { from: string; to?: string };
 }

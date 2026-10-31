@@ -30,8 +30,16 @@ export interface Skill extends ContentBase {
   svg: MediaFile;
 }
 
+export type TimelineKind = "experience" | "education";
+
 export interface Timeline extends ContentBase {
+  /** Missing on entries created before kinds existed (treated as experience). */
+  kind?: TimelineKind;
+  /** Role or degree. */
   title: string;
+  /** Company or institution. */
+  organization?: string;
+  organizationUrl?: string;
   description: string;
   timeline: { from: string; to?: string };
 }

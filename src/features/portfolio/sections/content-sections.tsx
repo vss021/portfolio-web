@@ -1,14 +1,21 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Briefcase, GraduationCap } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Section } from "@/shared/components/layout";
+import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { Progress, Skeleton } from "@/shared/ui/misc";
 
-import { useProjectsQuery, useSkillsQuery, useTimelinesQuery, useToolsQuery } from "../api";
+import {
+  type PublicTimeline,
+  useProjectsQuery,
+  useSkillsQuery,
+  useTimelinesQuery,
+  useToolsQuery,
+} from "../api";
 import { personal } from "../config/personal";
 
 /** Same hover treatment as dashboard cards. */
@@ -26,26 +33,67 @@ const SectionError = ({ what }: { what: string }) => (
   <p className="text-sm text-muted-foreground">Couldn&apos;t load {what} right now.</p>
 );
 
+const TIMELINE_GROUPS = [
+  { kind: "experience", title: "Experience", icon: Briefcase },
+  { kind: "education", title: "Education", icon: GraduationCap },
+] as const;
+
+const TimelineEntry = ({ item }: { item: PublicTimeline }) => (
+  <li className="relative">
+    <span className="absolute -left-[37px] top-1.5 h-3 w-3 rounded-full bg-primary ring-4 ring-background" />
+    <p className="text-sm font-medium text-primary">
+      {item.timeline.from} – {item.timeline.to || "Present"}
+    </p>
+    <h4 className="mt-1 text-lg font-semibold leading-snug">{item.title}</h4>
+    {item.organization &&
+      (item.organizationUrl ? (
+        <a
+          href={item.organizationUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-0.5 inline-flex items-center gap-1 font-medium text-foreground/80 underline-offset-4 hover:text-primary hover:underline"
+        >
+          {item.organization}
+          <ArrowUpRight className="h-3.5 w-3.5" />
+        </a>
+      ) : (
+        <p className="mt-0.5 font-medium text-foreground/80">{item.organization}</p>
+      ))}
+    <p className="mt-2 whitespace-pre-line text-muted-foreground">{item.description}</p>
+  </li>
+);
+
+/** Experience and education side by side (stacked on phones); a group without entries is hidden. */
 export const TimelineSection = () => {
   const { data, isLoading, isError } = useTimelinesQuery();
   if (!isLoading && !isError && !data?.items.length) return null;
+
+  const groups = TIMELINE_GROUPS.map((group) => ({
+    ...group,
+    items: (data?.items ?? []).filter((item) => (item.kind ?? "experience") === group.kind),
+  })).filter((group) => group.items.length);
 
   return (
     <Section id="experience" eyebrow="Journey" title="Experience & education">
       {isLoading && <GridSkeleton count={2} className="h-24" />}
       {isError && <SectionError what="the timeline" />}
-      <ol className="relative space-y-8 border-l pl-8">
-        {data?.items.map((item) => (
-          <li key={item._id} className="relative">
-            <span className="absolute -left-[37px] top-1.5 h-3 w-3 rounded-full bg-primary ring-4 ring-background" />
-            <p className="text-sm font-medium text-primary">
-              {item.timeline.from} – {item.timeline.to ?? "Present"}
-            </p>
-            <h3 className="mt-1 text-lg font-semibold">{item.title}</h3>
-            <p className="mt-1 text-muted-foreground">{item.description}</p>
-          </li>
+      <div className={cn("grid gap-12", groups.length > 1 && "lg:grid-cols-2 lg:gap-16")}>
+        {groups.map(({ kind, title, icon: Icon, items }) => (
+          <div key={kind}>
+            <h3 className="mb-6 flex items-center gap-2.5 text-xl font-semibold">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Icon className="h-[18px] w-[18px]" />
+              </span>
+              {title}
+            </h3>
+            <ol className="relative space-y-8 border-l pl-8">
+              {items.map((item) => (
+                <TimelineEntry key={item._id} item={item} />
+              ))}
+            </ol>
+          </div>
         ))}
-      </ol>
+      </div>
     </Section>
   );
 };
