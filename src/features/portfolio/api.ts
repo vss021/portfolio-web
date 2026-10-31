@@ -29,6 +29,7 @@ export interface PublicProject {
   stack: string;
   deployed: "Yes" | "No";
   projectBanner?: MediaFile;
+  gallery?: { url: string }[];
 }
 
 export interface PublicSkill {

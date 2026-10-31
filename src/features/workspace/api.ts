@@ -22,7 +22,17 @@ export interface Project extends ContentBase {
   stack: string;
   deployed: "Yes" | "No";
   projectBanner: MediaFile;
+  /** Extra images besides the banner (max MAX_GALLERY_IMAGES). */
+  gallery?: GalleryImage[];
 }
+
+export interface GalleryImage {
+  _id: string;
+  url: string;
+}
+
+/** Mirrors the backend limit (projects/project.model.ts). */
+export const MAX_GALLERY_IMAGES = 12;
 
 export interface Skill extends ContentBase {
   title: string;
@@ -145,6 +155,21 @@ export const workspaceApi = baseApi.injectEndpoints({
       transformResponse: unwrap<Project>,
       invalidatesTags: ["Project"],
     }),
+    /** One request for any number of images (multipart field "images"); all-or-nothing. */
+    addProjectImages: build.mutation<Project, { id: string; files: File[] }>({
+      query: ({ id, files }) => {
+        const body = new FormData();
+        for (const file of files) body.append("images", file);
+        return { url: `/client/projects/${id}/images`, method: "POST", body };
+      },
+      transformResponse: unwrap<Project>,
+      invalidatesTags: ["Project"],
+    }),
+    removeProjectImage: build.mutation<Project, { id: string; imageId: string }>({
+      query: ({ id, imageId }) => ({ url: `/client/projects/${id}/images/${imageId}`, method: "DELETE" }),
+      transformResponse: unwrap<Project>,
+      invalidatesTags: ["Project"],
+    }),
     deleteProject: build.mutation<void, string>({
       query: (id) => ({ url: `/client/projects/${id}`, method: "DELETE" }),
       invalidatesTags: ["Project"],
@@ -243,6 +268,8 @@ export const {
   useProjectQuery,
   useCreateProjectMutation,
   useUpdateProjectMutation,
+  useAddProjectImagesMutation,
+  useRemoveProjectImageMutation,
   useDeleteProjectMutation,
   useSkillsQuery,
   useCreateSkillMutation,

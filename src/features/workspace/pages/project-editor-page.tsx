@@ -15,12 +15,20 @@ import { ErrorState, LoadingState } from "@/shared/components/states";
 import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { toFormData } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
-import { Card, CardContent } from "@/shared/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Textarea } from "@/shared/ui/textarea";
 
-import { type Project, useCreateProjectMutation, useProjectQuery, useUpdateProjectMutation } from "../api";
+import {
+  type Project,
+  useAddProjectImagesMutation,
+  useCreateProjectMutation,
+  useProjectQuery,
+  useRemoveProjectImageMutation,
+  useUpdateProjectMutation,
+} from "../api";
+import { GalleryField } from "../components/gallery-field";
 
 const httpUrl = z.url({ protocol: /^https?$/, error: "Enter a full http(s) URL." });
 
@@ -70,6 +78,11 @@ export const ProjectEditorPage = () => {
   const [update, updateState] = useUpdateProjectMutation();
   const [banner, setBanner] = useState<File | null>(null);
   const [bannerError, setBannerError] = useState<string>();
+  // Gallery edits are held until Save, like every other field.
+  const [newImages, setNewImages] = useState<File[]>([]);
+  const [removedImageIds, setRemovedImageIds] = useState<string[]>([]);
+  const [addImages, addImagesState] = useAddProjectImagesMutation();
+  const [removeImage, removeImageState] = useRemoveProjectImageMutation();
 
   const {
     register,
@@ -84,7 +97,7 @@ export const ProjectEditorPage = () => {
     if (existing.data) reset(toValues(existing.data));
   }, [existing.data, reset]);
 
-  const dirty = isDirty || !!banner;
+  const dirty = isDirty || !!banner || newImages.length > 0 || removedImageIds.length > 0;
   const discard = useCallback(() => {
     if (isNew) {
       navigate("/dashboard/projects");
@@ -93,6 +106,8 @@ export const ProjectEditorPage = () => {
     if (existing.data) reset(toValues(existing.data));
     setBanner(null);
     setBannerError(undefined);
+    setNewImages([]);
+    setRemovedImageIds([]);
   }, [isNew, navigate, existing.data, reset]);
   // New projects are a create form (always editable); existing ones open read-only.
   const mode = useEditMode({ dirty, onDiscard: discard, startEditing: isNew });
@@ -119,12 +134,30 @@ export const ProjectEditorPage = () => {
     }
     try {
       const body = banner ? toFormData(values, { projectBanner: banner }) : values;
-      if (isNew) await create(body).unwrap();
-      else await update({ id, body }).unwrap();
+      const saved = isNew ? await create(body).unwrap() : await update({ id, body }).unwrap();
+
+      // Then the gallery: removals first (frees room), then one upload for every new image.
+      let galleryError: string | undefined;
+      try {
+        for (const imageId of removedImageIds) await removeImage({ id: saved._id, imageId }).unwrap();
+        if (newImages.length) await addImages({ id: saved._id, files: newImages }).unwrap();
+      } catch (err) {
+        galleryError = getErrorMessage(err);
+      }
+
       mode.done();
+      setBanner(null);
+      setNewImages([]);
+      setRemovedImageIds([]);
+      if (galleryError) {
+        toast.error(
+          `${isNew ? "Project created" : "Project saved"}, but the gallery wasn't updated: ${galleryError}`,
+        );
+        if (isNew) navigate(`/dashboard/projects/${saved._id}`);
+        return;
+      }
       toast.success(isNew ? "Project created" : "Project saved");
       if (isNew) navigate("/dashboard/projects");
-      else setBanner(null);
     } catch (err) {
       for (const [name, message] of Object.entries(getFieldErrors(err))) {
         if (name in EMPTY) setError(name as keyof Values, { message });
@@ -149,7 +182,12 @@ export const ProjectEditorPage = () => {
           <EditActions
             editing={mode.editing}
             dirty={dirty}
-            saving={createState.isLoading || updateState.isLoading}
+            saving={
+              createState.isLoading ||
+              updateState.isLoading ||
+              addImagesState.isLoading ||
+              removeImageState.isLoading
+            }
             onEdit={mode.edit}
             onCancel={mode.cancel}
             editLabel="Edit project"
@@ -261,6 +299,25 @@ export const ProjectEditorPage = () => {
                   </Select>
                 </FormField>
               )}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-base">Gallery</CardTitle>
+            <CardDescription>
+              Screenshots shown on the project page under the banner. Add several at once, or more later.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <GalleryField
+              editing={mode.editing}
+              saved={(existing.data?.gallery ?? []).filter((image) => !removedImageIds.includes(image._id))}
+              pending={newImages}
+              onAdd={(files) => setNewImages((current) => [...current, ...files])}
+              onRemovePending={(index) => setNewImages((current) => current.filter((_, i) => i !== index))}
+              onRemoveSaved={(imageId) => setRemovedImageIds((current) => [...current, imageId])}
             />
           </CardContent>
         </Card>

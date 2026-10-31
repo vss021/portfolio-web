@@ -6,6 +6,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 
 import { useProjectQuery } from "../api";
+import { ProjectGallery } from "../components/project-gallery";
 
 /** "/project/:slug": one published project. */
 export const ProjectPage = () => {
@@ -54,6 +55,8 @@ export const ProjectPage = () => {
       {project.projectBanner?.url && (
         <img src={project.projectBanner.url} alt="" className="w-full rounded-lg border object-cover" />
       )}
+
+      <ProjectGallery images={project.gallery ?? []} title={project.title} />
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">About this project</h2>
