@@ -9,6 +9,11 @@ interface EditModeOptions {
   onDiscard: () => void;
   /** Create forms start (and stay) editable; edit forms start read-only. */
   startEditing?: boolean;
+  /**
+   * Whether the form is on screen. Dialogs and panels stay mounted while
+   * closed; a closed form never counts as unsaved (default true).
+   */
+  active?: boolean;
 }
 
 /**
@@ -18,12 +23,12 @@ interface EditModeOptions {
  *  - `done()` after a successful save returns to read-only;
  *  - unsaved edits are reported to the app-wide navigation guard.
  */
-export const useEditMode = ({ dirty, onDiscard, startEditing = false }: EditModeOptions) => {
+export const useEditMode = ({ dirty, onDiscard, startEditing = false, active = true }: EditModeOptions) => {
   const id = useId();
   const [editing, setEditing] = useState(startEditing);
   // The action waiting for "Discard" to be confirmed (null = no dialog).
   const [pending, setPending] = useState<(() => void) | null>(null);
-  const unsaved = editing && dirty;
+  const unsaved = active && editing && dirty;
 
   useEffect(() => {
     unsavedChanges.set(id, unsaved);

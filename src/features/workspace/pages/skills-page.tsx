@@ -46,7 +46,10 @@ const SkillDialog = ({ skill, open, onClose }: { skill?: Skill; open: boolean; o
     handleSubmit,
     reset,
     formState: { errors, isDirty },
-  } = useForm<Values, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) });
+  } = useForm<Values, unknown, z.output<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: { title: "", proficiency: "70" },
+  });
 
   const restore = useCallback(() => {
     reset({ title: skill?.title ?? "", proficiency: String(skill?.proficiency ?? 70) });
@@ -55,7 +58,12 @@ const SkillDialog = ({ skill, open, onClose }: { skill?: Skill; open: boolean; o
   }, [skill, reset]);
   const dirty = isDirty || !!icon;
   // Existing skills open read-only ("Edit" unlocks them); a new skill is a create form.
-  const mode = useEditMode({ dirty, onDiscard: skill ? restore : onClose, startEditing: !skill });
+  const mode = useEditMode({
+    dirty,
+    onDiscard: skill ? restore : onClose,
+    startEditing: !skill,
+    active: open,
+  });
   const { reset: resetMode } = mode;
   const formId = useId();
 

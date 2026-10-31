@@ -42,7 +42,10 @@ const TimelineDialog = ({ item, open, onClose }: { item?: Timeline; open: boolea
     handleSubmit,
     reset,
     formState: { errors, isDirty },
-  } = useForm<Values>({ resolver: zodResolver(schema) });
+  } = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { title: "", description: "", from: "", to: "" },
+  });
 
   const restore = useCallback(
     () =>
@@ -55,7 +58,12 @@ const TimelineDialog = ({ item, open, onClose }: { item?: Timeline; open: boolea
     [item, reset],
   );
   // Existing entries open read-only ("Edit" unlocks them); a new entry is a create form.
-  const mode = useEditMode({ dirty: isDirty, onDiscard: item ? restore : onClose, startEditing: !item });
+  const mode = useEditMode({
+    dirty: isDirty,
+    onDiscard: item ? restore : onClose,
+    startEditing: !item,
+    active: open,
+  });
   const { reset: resetMode } = mode;
   const formId = useId();
 

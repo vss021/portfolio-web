@@ -40,7 +40,7 @@ const ToolDialog = ({ tool, open, onClose }: { tool?: Tool; open: boolean; onClo
     handleSubmit,
     reset,
     formState: { errors, isDirty },
-  } = useForm<Values>({ resolver: zodResolver(schema) });
+  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { name: "" } });
 
   const restore = useCallback(() => {
     reset({ name: tool?.name ?? "" });
@@ -49,7 +49,12 @@ const ToolDialog = ({ tool, open, onClose }: { tool?: Tool; open: boolean; onClo
   }, [tool, reset]);
   const dirty = isDirty || !!icon;
   // Existing tools open read-only ("Edit" unlocks them); a new tool is a create form.
-  const mode = useEditMode({ dirty, onDiscard: tool ? restore : onClose, startEditing: !tool });
+  const mode = useEditMode({
+    dirty,
+    onDiscard: tool ? restore : onClose,
+    startEditing: !tool,
+    active: open,
+  });
   const { reset: resetMode } = mode;
   const formId = useId();
 
