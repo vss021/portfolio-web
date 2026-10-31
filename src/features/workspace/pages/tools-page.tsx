@@ -30,7 +30,18 @@ import { PublishSwitch, RowActions } from "../components/content-controls";
 const schema = z.object({ name: z.string().trim().min(1, "Name the tool.").max(100) });
 type Values = z.infer<typeof schema>;
 
-const ToolDialog = ({ tool, open, onClose }: { tool?: Tool; open: boolean; onClose: () => void }) => {
+const ToolDialog = ({
+  tool,
+  open,
+  editOnOpen = false,
+  onClose,
+}: {
+  tool?: Tool;
+  open: boolean;
+  /** Opened from the row's "Edit" action: start unlocked instead of read-only. */
+  editOnOpen?: boolean;
+  onClose: () => void;
+}) => {
   const [create, createState] = useCreateToolMutation();
   const [update, updateState] = useUpdateToolMutation();
   const [icon, setIcon] = useState<File | null>(null);
@@ -61,9 +72,9 @@ const ToolDialog = ({ tool, open, onClose }: { tool?: Tool; open: boolean; onClo
   useEffect(() => {
     if (open) {
       restore();
-      resetMode();
+      resetMode(editOnOpen || undefined);
     }
-  }, [open, restore, resetMode]);
+  }, [open, editOnOpen, restore, resetMode]);
 
   const onSubmit = handleSubmit(async (values) => {
     if (!tool && !icon) {
@@ -136,8 +147,10 @@ export const ToolsPage = () => {
   const [editing, setEditing] = useState<Tool | undefined>();
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const open = (tool?: Tool) => {
+  const [editOnOpen, setEditOnOpen] = useState(false);
+  const open = (tool?: Tool, edit = false) => {
     setEditing(tool);
+    setEditOnOpen(edit);
     setDialogOpen(true);
   };
 
@@ -167,7 +180,8 @@ export const ToolsPage = () => {
                 <p className="min-w-0 flex-1 truncate font-medium">{tool.name}</p>
                 <RowActions
                   name={tool.name}
-                  onEdit={() => open(tool)}
+                  onView={() => open(tool)}
+                  onEdit={() => open(tool, true)}
                   onDelete={() => remove(tool._id).unwrap()}
                 />
               </div>
@@ -180,7 +194,12 @@ export const ToolsPage = () => {
           ))}
         </div>
       )}
-      <ToolDialog tool={editing} open={dialogOpen} onClose={() => setDialogOpen(false)} />
+      <ToolDialog
+        tool={editing}
+        open={dialogOpen}
+        editOnOpen={editOnOpen}
+        onClose={() => setDialogOpen(false)}
+      />
     </div>
   );
 };

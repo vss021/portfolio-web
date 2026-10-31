@@ -52,11 +52,14 @@ export const useEditMode = ({ dirty, onDiscard, startEditing = false, active = t
     action?.();
   };
 
-  /** Back to the initial mode, e.g. when a dialog opens for another record. */
-  const reset = useCallback(() => {
-    setPending(null);
-    setEditing(startEditing);
-  }, [startEditing]);
+  /** Back to the initial mode (or straight to editing), e.g. when a panel opens for another record. */
+  const reset = useCallback(
+    (editNow?: boolean) => {
+      setPending(null);
+      setEditing(editNow ?? startEditing);
+    },
+    [startEditing],
+  );
 
   return {
     editing,

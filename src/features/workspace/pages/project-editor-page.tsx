@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { z } from "zod";
 
@@ -96,6 +96,17 @@ export const ProjectEditorPage = () => {
   }, [isNew, navigate, existing.data, reset]);
   // New projects are a create form (always editable); existing ones open read-only.
   const mode = useEditMode({ dirty, onDiscard: discard, startEditing: isNew });
+
+  // "Edit" from the projects list (?edit=1): unlock once the project has loaded, then drop the flag.
+  const [params, setParams] = useSearchParams();
+  const wantsEdit = params.get("edit") === "1";
+  const { reset: resetMode } = mode;
+  const loadedId = existing.data?._id;
+  useEffect(() => {
+    if (!wantsEdit || !loadedId) return;
+    resetMode(true);
+    setParams({}, { replace: true });
+  }, [wantsEdit, loadedId, resetMode, setParams]);
 
   if (!isNew && existing.isLoading) return <LoadingState />;
   if (!isNew && existing.error)

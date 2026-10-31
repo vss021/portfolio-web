@@ -78,7 +78,18 @@ const toValues = (item?: Timeline): Values => ({
 
 const period = (item: Timeline) => `${item.timeline.from} – ${item.timeline.to || "Present"}`;
 
-const TimelineDialog = ({ item, open, onClose }: { item?: Timeline; open: boolean; onClose: () => void }) => {
+const TimelineDialog = ({
+  item,
+  open,
+  editOnOpen = false,
+  onClose,
+}: {
+  item?: Timeline;
+  open: boolean;
+  /** Opened from the row's "Edit" action: start unlocked instead of read-only. */
+  editOnOpen?: boolean;
+  onClose: () => void;
+}) => {
   const [create, createState] = useCreateTimelineMutation();
   const [update, updateState] = useUpdateTimelineMutation();
   const {
@@ -105,9 +116,9 @@ const TimelineDialog = ({ item, open, onClose }: { item?: Timeline; open: boolea
   useEffect(() => {
     if (open) {
       restore();
-      resetMode();
+      resetMode(editOnOpen || undefined);
     }
-  }, [open, restore, resetMode]);
+  }, [open, editOnOpen, restore, resetMode]);
 
   const onSubmit = handleSubmit(async (values) => {
     try {
@@ -219,8 +230,10 @@ export const TimelinePage = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
 
-  const open = (item?: Timeline) => {
+  const [editOnOpen, setEditOnOpen] = useState(false);
+  const open = (item?: Timeline, edit = false) => {
     setEditing(item);
+    setEditOnOpen(edit);
     setDialogOpen(true);
   };
 
@@ -314,7 +327,8 @@ export const TimelinePage = () => {
                       />
                       <RowActions
                         name={item.title}
-                        onEdit={() => open(item)}
+                        onView={() => open(item)}
+                        onEdit={() => open(item, true)}
                         onDelete={() => remove(item._id).unwrap()}
                       />
                     </div>
@@ -325,7 +339,12 @@ export const TimelinePage = () => {
           )}
         </>
       )}
-      <TimelineDialog item={editing} open={dialogOpen} onClose={() => setDialogOpen(false)} />
+      <TimelineDialog
+        item={editing}
+        open={dialogOpen}
+        editOnOpen={editOnOpen}
+        onClose={() => setDialogOpen(false)}
+      />
     </div>
   );
 };

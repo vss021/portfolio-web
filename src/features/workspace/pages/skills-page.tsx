@@ -36,7 +36,18 @@ type Values = z.input<typeof schema>;
 
 const ICON_ACCEPT = "image/svg+xml,image/png,image/jpeg,image/webp";
 
-const SkillDialog = ({ skill, open, onClose }: { skill?: Skill; open: boolean; onClose: () => void }) => {
+const SkillDialog = ({
+  skill,
+  open,
+  editOnOpen = false,
+  onClose,
+}: {
+  skill?: Skill;
+  open: boolean;
+  /** Opened from the row's "Edit" action: start unlocked instead of read-only. */
+  editOnOpen?: boolean;
+  onClose: () => void;
+}) => {
   const [create, createState] = useCreateSkillMutation();
   const [update, updateState] = useUpdateSkillMutation();
   const [icon, setIcon] = useState<File | null>(null);
@@ -70,9 +81,9 @@ const SkillDialog = ({ skill, open, onClose }: { skill?: Skill; open: boolean; o
   useEffect(() => {
     if (open) {
       restore();
-      resetMode();
+      resetMode(editOnOpen || undefined);
     }
-  }, [open, restore, resetMode]);
+  }, [open, editOnOpen, restore, resetMode]);
 
   const onSubmit = handleSubmit(async (values) => {
     if (!skill && !icon) {
@@ -148,8 +159,10 @@ export const SkillsPage = () => {
   const [editing, setEditing] = useState<Skill | undefined>();
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const open = (skill?: Skill) => {
+  const [editOnOpen, setEditOnOpen] = useState(false);
+  const open = (skill?: Skill, edit = false) => {
     setEditing(skill);
+    setEditOnOpen(edit);
     setDialogOpen(true);
   };
 
@@ -185,7 +198,8 @@ export const SkillsPage = () => {
                 </div>
                 <RowActions
                   name={skill.title}
-                  onEdit={() => open(skill)}
+                  onView={() => open(skill)}
+                  onEdit={() => open(skill, true)}
                   onDelete={() => remove(skill._id).unwrap()}
                 />
               </div>
@@ -198,7 +212,12 @@ export const SkillsPage = () => {
           ))}
         </div>
       )}
-      <SkillDialog skill={editing} open={dialogOpen} onClose={() => setDialogOpen(false)} />
+      <SkillDialog
+        skill={editing}
+        open={dialogOpen}
+        editOnOpen={editOnOpen}
+        onClose={() => setDialogOpen(false)}
+      />
     </div>
   );
 };

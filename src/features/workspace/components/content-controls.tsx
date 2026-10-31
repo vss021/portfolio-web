@@ -1,4 +1,4 @@
-import { Eye, MoreHorizontal, Trash2 } from "lucide-react";
+import { Eye, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
 
@@ -11,6 +11,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { Switch } from "@/shared/ui/misc";
@@ -56,13 +57,15 @@ export const PublishSwitch = ({
   );
 };
 
-/** Row menu: open (read-only first, "Edit" inside) and a named, confirmed delete. */
+/** Row menu: view (read-only), edit (opens unlocked) and a named, confirmed delete. */
 export const RowActions = ({
   name,
+  onView,
   onEdit,
   onDelete,
 }: {
   name: string;
+  onView: () => void;
   onEdit: () => void;
   onDelete: () => Promise<unknown>;
 }) => {
@@ -91,9 +94,13 @@ export const RowActions = ({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={onEdit}>
+          <DropdownMenuItem onSelect={onView}>
             <Eye /> View details
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onEdit}>
+            <Pencil /> Edit
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem
             onSelect={() => setConfirming(true)}
             className="text-destructive focus:text-destructive"

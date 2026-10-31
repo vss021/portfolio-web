@@ -107,7 +107,8 @@ export const ProjectsPage = () => {
                   <TableCell>
                     <RowActions
                       name={project.title}
-                      onEdit={() => navigate(`/dashboard/projects/${project._id}`)}
+                      onView={() => navigate(`/dashboard/projects/${project._id}`)}
+                      onEdit={() => navigate(`/dashboard/projects/${project._id}?edit=1`)}
                       onDelete={() => remove(project._id).unwrap()}
                     />
                   </TableCell>
