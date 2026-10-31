@@ -73,12 +73,14 @@ export const OptionGroup = <T extends string>({
                 ? cn(
                     "inline-flex items-center gap-2 rounded-md px-3 py-1.5 [&_svg]:size-4",
                     checked
-                      ? "bg-background text-foreground shadow-sm"
+                      ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground",
                   )
                 : cn(
                     "grid gap-2 rounded-lg border p-3 text-left",
-                    checked ? "border-primary ring-1 ring-primary" : "hover:border-foreground/30",
+                    checked
+                      ? "border-primary bg-primary/10 ring-1 ring-primary"
+                      : "hover:border-foreground/30",
                   ),
             )}
           >

@@ -3,7 +3,18 @@ import * as React from "react";
 
 import { cn } from "@/shared/lib/utils";
 
-export const DropdownMenu = DropdownMenuPrimitive.Root;
+/**
+ * Non-modal by default. Our menus often open a dialog or side panel
+ * ("View details", "Delete"); a modal menu handing over to a modal dialog
+ * leaves `pointer-events: none` on <body> after the dialog closes, so the
+ * next click on a menu trigger does nothing.
+ */
+export const DropdownMenu = ({
+  modal = false,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Root>) => (
+  <DropdownMenuPrimitive.Root modal={modal} {...props} />
+);
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 
 export const DropdownMenuContent = React.forwardRef<
