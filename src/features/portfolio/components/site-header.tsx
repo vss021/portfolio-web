@@ -9,22 +9,15 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/shared/ui/sheet
 
 import { useProfileQuery } from "../api";
 
-// Contact is reached through the "Hire me" button, so it is not repeated as a link.
+// Contact is reached through the "Get in touch" button, so it is not repeated as a link.
+// Tools live inside the Skills section (#tools still resolves there).
 const SECTIONS = [
   { href: "/#about", label: "About" },
   { href: "/#experience", label: "Experience" },
   { href: "/#projects", label: "Projects" },
   { href: "/#skills", label: "Skills" },
-  { href: "/#tools", label: "Toolbox" },
   { href: "/#coding", label: "Coding" },
 ];
-
-const initials = (name?: string) =>
-  (name ?? "P")
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
 
 /**
  * Id of the section currently under the header (the last one whose top has passed 40% of
@@ -80,22 +73,20 @@ export const SiteHeader = () => {
   const active = useActiveSection(pathname === "/");
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-40 border-b bg-background">
       <Container className="flex h-16 items-center gap-6">
-        <Link to="/" className="flex items-center gap-2.5 font-semibold">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
-            {initials(profile?.fullName)}
-          </span>
-          <span className="md:hidden xl:inline">{profile?.fullName ?? "Portfolio"}</span>
+        <Link to="/" translate="no" className="shrink-0 font-semibold tracking-[-0.01em]">
+          {profile?.fullName ?? "Portfolio"}
         </Link>
 
-        <nav aria-label="Sections" className="hidden items-center gap-1 md:flex">
+        {/* The current section is underlined in the signal colour */}
+        <nav aria-label="Sections" className="hidden h-full items-stretch md:flex">
           {SECTIONS.map((s) => (
             <Link
               key={s.href}
               to={s.href}
               aria-current={active === s.href.slice(2) ? "location" : undefined}
-              className="rounded-md px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground aria-[current]:font-medium aria-[current]:text-foreground"
+              className="flex items-center border-b-2 border-transparent px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground aria-[current]:border-primary aria-[current]:text-foreground"
             >
               {s.label}
             </Link>
@@ -109,14 +100,14 @@ export const SiteHeader = () => {
             </Button>
           ) : (
             <Button asChild size="sm" className="hidden md:inline-flex">
-              <Link to="/#contact">Hire me</Link>
+              <Link to="/#contact">Get in touch</Link>
             </Button>
           )}
 
           {/* Phones: the section links move into a slide-out menu */}
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
+              <Button variant="ghost" size="icon" className="h-11 w-11 md:hidden" aria-label="Open menu">
                 <Menu />
               </Button>
             </SheetTrigger>
@@ -137,7 +128,7 @@ export const SiteHeader = () => {
               </nav>
               <Button asChild className="mt-2">
                 <Link to="/#contact" onClick={() => setMenuOpen(false)}>
-                  Hire me
+                  Get in touch
                 </Link>
               </Button>
             </SheetContent>

@@ -15,6 +15,8 @@ export default {
     extend: {
       fontFamily: {
         sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        /** Public site only: code, API responses and tech stacks. */
+        code: ["IBM Plex Mono", "ui-monospace", "Cascadia Mono", "Consolas", "monospace"],
       },
       colors: {
         border: "hsl(var(--border))",

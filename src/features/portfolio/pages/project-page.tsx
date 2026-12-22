@@ -1,10 +1,9 @@
-import { ArrowLeft, CheckCircle2, ExternalLink, Github, Layers, Rocket } from "lucide-react";
+import { ArrowLeft, ExternalLink, Github } from "lucide-react";
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { Container } from "@/shared/components/layout";
 import { EmptyState, LoadingState } from "@/shared/components/states";
-import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 
 import { useProjectQuery } from "../api";
@@ -67,28 +66,25 @@ export const ProjectPage = () => {
           {/* Right on desktop: summary, sticky while the media column scrolls. First in the
               markup so phones and screen readers get the title (h1) before the images. */}
           <aside className="space-y-8 lg:sticky lg:top-24 lg:order-last lg:self-start">
-            <header className="space-y-5">
-              <div className="flex flex-wrap gap-2">
-                <Badge variant="secondary" className="gap-1.5">
-                  <Layers className="h-3.5 w-3.5" /> {project.stack}
-                </Badge>
-                <Badge variant={live ? "success" : "muted"} className="gap-1.5">
-                  <Rocket className="h-3.5 w-3.5" /> {live ? "Live" : "Not deployed"}
-                </Badge>
-              </div>
-              <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">{project.title}</h1>
+            <header className="space-y-4 border-l-[3px] border-l-primary pl-5 sm:pl-6">
+              <p className="text-sm text-muted-foreground">
+                {project.stack}
+                <span className={live ? "ml-2 font-medium text-primary" : "ml-2"}>
+                  {live ? "Live" : "Not deployed"}
+                </span>
+              </p>
+              <h1 className="text-[clamp(2rem,1.5rem+2vw,3rem)] font-semibold leading-[1.1] tracking-[-0.02em]">
+                {project.title}
+              </h1>
               <p className="text-lg leading-relaxed text-muted-foreground">{lead}</p>
             </header>
 
             {technologies.length > 0 && (
               <section className="space-y-3">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                  Built with
-                </h2>
-                <ul className="grid gap-3 sm:grid-cols-2">
+                <h2 className="font-semibold">Built with</h2>
+                <ul className="flex flex-wrap gap-2 font-code text-[0.8125rem]">
                   {technologies.map((tech) => (
-                    <li key={tech} className="flex items-center gap-3 font-medium">
-                      <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
+                    <li key={tech} translate="no" className="rounded-md border bg-card px-2.5 py-1">
                       {tech}
                     </li>
                   ))}
@@ -100,7 +96,7 @@ export const ProjectPage = () => {
               {project.projectLink && (
                 <Button asChild size="lg" className="h-12">
                   <a href={project.projectLink} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink /> View live site
+                    <ExternalLink aria-hidden /> View live site
                   </a>
                 </Button>
               )}
@@ -111,7 +107,7 @@ export const ProjectPage = () => {
                 className={project.projectLink ? "h-12" : "h-12 sm:col-span-2"}
               >
                 <a href={project.gitRepoLink} target="_blank" rel="noopener noreferrer">
-                  <Github /> Source code
+                  <Github aria-hidden /> Source code
                 </a>
               </Button>
             </div>
@@ -123,8 +119,8 @@ export const ProjectPage = () => {
 
             {body && (
               <section className="space-y-4">
-                <h2 className="text-2xl font-semibold">About this project</h2>
-                <p className="max-w-prose whitespace-pre-line text-lg leading-relaxed text-muted-foreground">
+                <h2 className="text-2xl font-semibold tracking-[-0.01em]">About this project</h2>
+                <p className="max-w-[65ch] whitespace-pre-line text-lg leading-[1.7] text-muted-foreground">
                   {body}
                 </p>
               </section>

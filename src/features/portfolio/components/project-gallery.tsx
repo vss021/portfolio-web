@@ -64,7 +64,7 @@ export const ProjectGallery = ({ images, title }: { images: { url: string }[]; t
               aria-label={`Show image ${i + 1} of ${count}`}
               onClick={() => setIndex(i)}
               className={cn(
-                "aspect-square w-20 shrink-0 overflow-hidden rounded-xl border-2 bg-muted transition sm:w-full",
+                "aspect-square w-20 shrink-0 overflow-hidden rounded-md border-2 bg-muted transition sm:w-full",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 i === index ? "border-primary" : "border-transparent opacity-60 hover:opacity-100",
               )}
@@ -75,7 +75,7 @@ export const ProjectGallery = ({ images, title }: { images: { url: string }[]; t
         </div>
       )}
 
-      <div className="group relative min-w-0 flex-1 overflow-hidden rounded-3xl border bg-muted">
+      <div className="group relative min-w-0 flex-1 overflow-hidden rounded-lg border bg-muted">
         <button
           type="button"
           onClick={() => setZoomed(true)}

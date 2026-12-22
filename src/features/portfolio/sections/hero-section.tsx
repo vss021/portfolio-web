@@ -1,23 +1,46 @@
-import { ArrowRight, ExternalLink, Facebook, Github, Instagram, Linkedin, Twitter } from "lucide-react";
+import { FileText, Github, Linkedin, Mail } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Typewriter } from "react-simple-typewriter";
 
 import { Container } from "@/shared/components/layout";
-import { useMediaQuery } from "@/shared/hooks/use-media-query";
-import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/misc";
 
 import type { PublicProfile } from "../api";
 import { personal } from "../config/personal";
 
-const SOCIALS = [
-  { key: "githubURL", label: "GitHub", Icon: Github },
-  { key: "linkedInURL", label: "LinkedIn", Icon: Linkedin },
-  { key: "twitterURL", label: "Twitter", Icon: Twitter },
-  { key: "instagramURL", label: "Instagram", Icon: Instagram },
-  { key: "facebookURL", label: "Facebook", Icon: Facebook },
-] as const;
+/**
+ * The portrait as a staff-badge style card: a 3:4 photo (the source is a
+ * 451×601 portrait, so the frame is capped at 22rem to keep it sharp) with a
+ * caption strip for name, role and availability attached underneath.
+ */
+const PortraitCard = ({ profile, role }: { profile: PublicProfile; role: string }) => (
+  <figure className="mx-auto w-full max-w-[18rem] overflow-hidden rounded-lg border bg-card sm:max-w-[20rem] lg:ml-auto lg:mr-0 lg:max-w-[22rem]">
+    <img
+      src={profile.avatar?.url ?? personal.fallbackPortrait}
+      alt={`Portrait of ${profile.fullName}`}
+      width={451}
+      height={601}
+      // React 18 only passes the lowercase HTML attribute through.
+      {...{ fetchpriority: "high" }}
+      className="aspect-[3/4] w-full bg-muted object-cover object-top"
+    />
+    <figcaption className="flex items-center justify-between gap-3 border-t border-l-[3px] border-l-primary px-4 py-3">
+      <span className="min-w-0">
+        <span translate="no" className="block truncate font-semibold">
+          {profile.fullName}
+        </span>
+        <span className="block text-sm text-muted-foreground">
+          {role}, {personal.location}
+        </span>
+      </span>
+      {personal.openToWork && (
+        <span className="shrink-0 rounded-md border px-2 py-1 text-xs font-medium text-primary">
+          Open to work
+        </span>
+      )}
+    </figcaption>
+  </figure>
+);
 
 export const HeroSection = ({
   profile,
@@ -26,111 +49,71 @@ export const HeroSection = ({
   profile?: PublicProfile | undefined;
   loading: boolean;
 }) => {
-  // Dashboard titles first; older profiles fall back to the comma-separated headline.
-  const fromProfile = profile?.titles?.length
-    ? profile.titles
-    : (profile?.headline ?? "")
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean);
-  const words = fromProfile.length > 0 ? fromProfile : [...personal.typewriterWords];
-  const socials = SOCIALS.filter((s) => profile?.[s.key]);
-  // An endlessly looping animation is distracting for motion-sensitive visitors (WCAG 2.2.2).
-  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const role = profile?.titles?.[0] ?? personal.typewriterWords[0];
+  const links = [
+    { href: profile?.githubURL, label: "GitHub", Icon: Github },
+    { href: profile?.linkedInURL, label: "LinkedIn", Icon: Linkedin },
+    { href: profile?.contactEmail && `mailto:${profile.contactEmail}`, label: "Email", Icon: Mail },
+  ].filter((l): l is { href: string; label: string; Icon: typeof Github } => Boolean(l.href));
 
   return (
-    <section aria-label="Introduction" className="relative isolate overflow-hidden">
-      {/* Soft brand glow behind the heading */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[420px] w-[720px] max-w-full -translate-x-1/2 rounded-full bg-primary/15 blur-3xl"
-      />
-      <Container className="grid items-center gap-14 py-16 sm:py-24 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-20">
-        {loading ? (
+    <section aria-label="Introduction">
+      <Container className="grid items-center gap-12 py-12 sm:py-16 lg:grid-cols-12 lg:gap-10 lg:py-24">
+        {loading || !profile ? (
           <>
-            <div className="space-y-5">
-              <Skeleton className="h-6 w-40" />
-              <Skeleton className="h-14 w-3/4" />
-              <Skeleton className="h-8 w-1/2" />
+            <div className="space-y-5 lg:col-span-7">
+              <Skeleton className="h-6 w-48" />
+              <Skeleton className="h-16 w-4/5" />
+              <Skeleton className="h-7 w-3/5" />
             </div>
-            <Skeleton className="mx-auto aspect-square w-full max-w-[260px] rounded-full sm:max-w-[320px] lg:max-w-[380px]" />
+            <Skeleton className="mx-auto aspect-[3/4] w-full max-w-[20rem] lg:col-span-5" />
           </>
         ) : (
           <>
-            <div className="space-y-6 text-center md:text-left">
-              <Badge variant="outline" className="gap-2 py-1 font-medium">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Available for work
-              </Badge>
-              <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
-                Hi, I&apos;m <span className="text-gradient">{profile?.fullName ?? "…"}</span>
+            <div className="lg:col-span-7">
+              <p className="text-lg text-muted-foreground">{role}</p>
+              <h1 className="mt-3 text-[clamp(2.75rem,1.8rem+4vw,5rem)] font-semibold leading-[1.02] tracking-[-0.03em]">
+                {profile.fullName}
               </h1>
-              {/* One title at a time, typed in a terminal-style line */}
-              <p className="flex min-h-[2.5rem] items-center justify-center gap-3 font-mono text-lg font-semibold sm:text-xl md:justify-start lg:text-2xl">
-                <span aria-hidden className="text-muted-foreground">
-                  &gt;
-                </span>
-                {/* Screen readers get every title once, not a stream of half-typed words */}
-                <span className="sr-only">{words.join(", ")}</span>
-                <span aria-hidden className="text-primary">
-                  {reduceMotion ? (
-                    words[0]
-                  ) : (
-                    <Typewriter
-                      words={words}
-                      loop={0}
-                      cursor
-                      cursorStyle="▌"
-                      typeSpeed={70}
-                      deleteSpeed={40}
-                      delaySpeed={1600}
-                    />
-                  )}
-                </span>
+              <p className="mt-6 max-w-[36rem] text-lg leading-relaxed text-muted-foreground sm:text-xl">
+                {personal.heroStatement}
               </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2 md:justify-start">
+              <div className="mt-9 flex flex-wrap items-center gap-3">
                 <Button asChild size="lg">
-                  <Link to="/#projects">
-                    View my work <ArrowRight />
-                  </Link>
+                  <Link to="/#projects">See my work</Link>
                 </Button>
-                {profile?.resume?.url && (
+                {profile.resume?.url && (
                   <Button asChild size="lg" variant="outline">
                     <a href={profile.resume.url} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink /> View resume
+                      <FileText aria-hidden /> View resume
                     </a>
                   </Button>
                 )}
-                {socials.length > 0 && (
-                  <div className="flex items-center gap-1 sm:ml-2">
-                    {socials.map(({ key, label, Icon }) => (
-                      <Button key={key} asChild variant="ghost" size="icon" aria-label={label}>
-                        <a href={profile?.[key]} target="_blank" rel="noopener noreferrer">
-                          <Icon />
+              </div>
+
+              {links.length > 0 && (
+                <ul className="-ml-3 mt-6 flex items-center gap-1">
+                  {links.map(({ href, label, Icon }) => (
+                    <li key={label}>
+                      <Button asChild variant="ghost" size="icon" className="h-11 w-11">
+                        <a
+                          href={href}
+                          target={href.startsWith("http") ? "_blank" : undefined}
+                          rel="noopener noreferrer"
+                          aria-label={label}
+                        >
+                          <Icon aria-hidden />
                         </a>
                       </Button>
-                    ))}
-                  </div>
-                )}
-              </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-            {/* Circular portrait: gradient ring, soft glow, and an offset outline ring */}
-            <div className="relative mx-auto w-full max-w-[200px] sm:max-w-[320px] lg:max-w-[380px] order-first md:order-last">
-              <div
-                aria-hidden
-                className="absolute inset-0 -z-10 scale-110 rounded-full bg-gradient-to-tr from-primary/40 via-fuchsia-500/25 to-sky-500/30 blur-3xl"
-              />
-              <div
-                aria-hidden
-                className="absolute -inset-4 rounded-full border border-dashed border-primary/30"
-              />
-              <div className="rounded-full bg-gradient-to-tr from-primary via-fuchsia-500 to-sky-500 p-1 shadow-2xl shadow-primary/20">
-                <img
-                  src={profile?.avatar?.url ?? personal.fallbackPortrait}
-                  alt={profile?.fullName ?? "Portrait"}
-                  className="aspect-square w-full rounded-full border-4 border-background bg-muted object-cover"
-                />
-              </div>
+
+            <div className="lg:col-span-5">
+              <PortraitCard profile={profile} role={role} />
             </div>
           </>
         )}
