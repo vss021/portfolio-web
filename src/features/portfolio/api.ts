@@ -5,6 +5,7 @@ import type { ApiSuccess, MediaFile, Paginated } from "@/shared/types/api";
 export interface PublicProfile {
   fullName: string;
   headline?: string;
+  titles?: string[];
   aboutMe?: string;
   avatar?: MediaFile;
   resume?: MediaFile;
@@ -55,6 +56,15 @@ export interface PublicTool {
   svg?: MediaFile;
 }
 
+export interface PublicCodingPlatform {
+  _id: string;
+  name: string;
+  profileUrl: string;
+  highlight?: string;
+  description?: string;
+  icon?: MediaFile;
+}
+
 export interface ContactInput {
   senderName: string;
   senderEmail?: string;
@@ -90,6 +100,10 @@ export const portfolioApi = publicApi.injectEndpoints({
       query: () => ({ url: "/portfolio/software-applications", params: list }),
       transformResponse: unwrapPage<PublicTool>,
     }),
+    codingPlatforms: build.query<Paginated<PublicCodingPlatform>, void>({
+      query: () => ({ url: "/portfolio/coding-platforms", params: list }),
+      transformResponse: unwrapPage<PublicCodingPlatform>,
+    }),
     sendMessage: build.mutation<ApiSuccess<unknown>, ContactInput>({
       query: (body) => ({ url: "/contact-messages", method: "POST", body }),
     }),
@@ -103,5 +117,6 @@ export const {
   useSkillsQuery,
   useTimelinesQuery,
   useToolsQuery,
+  useCodingPlatformsQuery,
   useSendMessageMutation,
 } = portfolioApi;

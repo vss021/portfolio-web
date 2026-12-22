@@ -15,7 +15,7 @@ interface FormFieldProps {
 
 /** Label + control + hint/error, with the error linked for screen readers. */
 export const FormField = ({ label, htmlFor, error, hint, required, className, children }: FormFieldProps) => (
-  <div className={cn("grid gap-1.5", className)}>
+  <div className={cn("grid content-start gap-1.5", className)}>
     <Label htmlFor={htmlFor}>
       {label}
       {required && <span className="ml-0.5 text-destructive">*</span>}

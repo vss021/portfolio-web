@@ -1,4 +1,5 @@
 /** Workspace feature: the Client Admin's portfolio management. */
+export { CodingPlatformsPage } from "./pages/coding-platforms-page";
 export { MessagesPage } from "./pages/messages-page";
 export { WorkspaceOverviewPage } from "./pages/overview-page";
 export { ProfilePage } from "./pages/profile-page";

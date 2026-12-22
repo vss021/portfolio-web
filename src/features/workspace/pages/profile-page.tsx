@@ -10,6 +10,7 @@ import { FileInput } from "@/shared/components/file-input";
 import { FormField } from "@/shared/components/form-field";
 import { PageHeader } from "@/shared/components/page-header";
 import { ErrorState, LoadingState } from "@/shared/components/states";
+import { TagInput } from "@/shared/components/tag-input";
 import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { toFormData } from "@/shared/lib/utils";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
@@ -23,7 +24,7 @@ const url = z.union([z.literal(""), z.url({ protocol: /^https?$/, error: "Enter 
 
 const schema = z.object({
   fullName: z.string().trim().min(2, "Enter your name.").max(100),
-  headline: z.string().trim().max(200),
+  titles: z.array(z.string().trim().min(1).max(60)).max(10, "Add at most 10 titles."),
   aboutMe: z.string().trim().max(5000),
   contactEmail: z.union([z.literal(""), z.email("Enter a valid email.")]),
   phone: z.union([z.literal(""), z.string().regex(/^\+?[\d\s\-()]{7,20}$/, "Enter a valid phone number.")]),
@@ -34,14 +35,21 @@ const schema = z.object({
   twitterURL: url,
   instagramURL: url,
   facebookURL: url,
-  seoTitle: z.string().trim().max(70),
-  seoDescription: z.string().trim().max(160),
 });
 type Values = z.infer<typeof schema>;
 
+/** Profiles saved before titles existed fall back to the comma-separated headline. */
+const profileTitles = (p: Profile): string[] =>
+  p.titles?.length
+    ? p.titles
+    : (p.headline ?? "")
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean);
+
 const toValues = (p: Profile): Values => ({
   fullName: p.fullName,
-  headline: p.headline ?? "",
+  titles: profileTitles(p),
   aboutMe: p.aboutMe ?? "",
   contactEmail: p.contactEmail ?? "",
   phone: p.phone ?? "",
@@ -52,8 +60,6 @@ const toValues = (p: Profile): Values => ({
   twitterURL: p.twitterURL ?? "",
   instagramURL: p.instagramURL ?? "",
   facebookURL: p.facebookURL ?? "",
-  seoTitle: p.seo?.title ?? "",
-  seoDescription: p.seo?.description ?? "",
 });
 
 const LINKS = [
@@ -96,7 +102,10 @@ export const ProfilePage = () => {
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await save(toFormData(values, { avatar, resume })).unwrap();
+      const { titles, ...rest } = values;
+      // The headline is kept in sync as the plain-text form of the titles.
+      const body = { ...rest, titles: JSON.stringify(titles), headline: titles.join(", ") };
+      await save(toFormData(body, { avatar, resume })).unwrap();
       setAvatar(null);
       setResume(null);
       mode.done();
@@ -135,12 +144,20 @@ export const ProfilePage = () => {
               <Input {...field("fullName")} />
             </FormField>
             <FormField
-              label="Headline"
-              htmlFor="headline"
-              error={errors.headline?.message}
-              hint="Shown under your name, e.g. “Full-stack developer”."
+              label="Titles"
+              htmlFor="titles"
+              error={
+                errors.titles?.message ?? (errors.titles ? "Each title must be 1–60 characters." : undefined)
+              }
+              hint="Each title is typed out one by one under your name. Press Enter to add one."
             >
-              <Input {...field("headline")} />
+              <Controller
+                control={control}
+                name="titles"
+                render={({ field: f }) => (
+                  <TagInput id="titles" value={f.value} onChange={f.onChange} invalid={!!errors.titles} />
+                )}
+              />
             </FormField>
             <FormField
               label="About me"
@@ -198,55 +215,30 @@ export const ProfilePage = () => {
           </CardContent>
         </Card>
 
-        <div className="grid gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Contact details</CardTitle>
-              <CardDescription>Private unless you choose to show them.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              <FormField label="Contact email" htmlFor="contactEmail" error={errors.contactEmail?.message}>
-                <Input type="email" {...field("contactEmail")} />
-              </FormField>
-              <FormField label="Phone" htmlFor="phone" error={errors.phone?.message}>
-                <Input type="tel" {...field("phone")} />
-              </FormField>
-              <Controller
-                control={control}
-                name="showContactDetails"
-                render={({ field: f }) => (
-                  <label className="flex items-center justify-between gap-3 text-sm">
-                    Show on public portfolio
-                    <Switch checked={f.value} onCheckedChange={f.onChange} />
-                  </label>
-                )}
-              />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Search engines</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              <FormField
-                label="SEO title"
-                htmlFor="seoTitle"
-                error={errors.seoTitle?.message}
-                hint="Up to 70 characters."
-              >
-                <Input {...field("seoTitle")} />
-              </FormField>
-              <FormField
-                label="SEO description"
-                htmlFor="seoDescription"
-                error={errors.seoDescription?.message}
-                hint="Up to 160 characters."
-              >
-                <Textarea rows={3} {...field("seoDescription")} />
-              </FormField>
-            </CardContent>
-          </Card>
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Contact details</CardTitle>
+            <CardDescription>Private unless you choose to show them.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            <FormField label="Contact email" htmlFor="contactEmail" error={errors.contactEmail?.message}>
+              <Input type="email" {...field("contactEmail")} />
+            </FormField>
+            <FormField label="Phone" htmlFor="phone" error={errors.phone?.message}>
+              <Input type="tel" {...field("phone")} />
+            </FormField>
+            <Controller
+              control={control}
+              name="showContactDetails"
+              render={({ field: f }) => (
+                <label className="flex items-center justify-between gap-3 text-sm">
+                  Show on public portfolio
+                  <Switch checked={f.value} onCheckedChange={f.onChange} />
+                </label>
+              )}
+            />
+          </CardContent>
+        </Card>
       </EditableFieldset>
       <DiscardChangesDialog {...mode.discardDialog} />
     </form>

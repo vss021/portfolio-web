@@ -44,7 +44,8 @@
     --popover-foreground: 0 0% 98%;
 
     --primary: 263 75% 64%;
-    --primary-foreground: 0 0% 100%;
+    /* Dark text on the brand colour: white on light violet/blue/emerald fails WCAG AA (≤4.2:1). */
+    --primary-foreground: 240 10% 4%;
 
     --secondary: 240 4% 14%;
     --secondary-foreground: 0 0% 98%;
@@ -82,8 +83,8 @@
     --ring: 217 91% 60%;
   }
   html[data-accent="emerald"] {
-    --primary: 160 84% 33%;
-    --ring: 160 84% 33%;
+    --primary: 160 84% 28%;
+    --ring: 160 84% 28%;
   }
   html.dark[data-accent="emerald"] {
     --primary: 158 64% 45%;
@@ -98,8 +99,8 @@
     --ring: 350 89% 60%;
   }
   html[data-accent="amber"] {
-    --primary: 32 95% 40%;
-    --ring: 32 95% 40%;
+    --primary: 32 95% 34%;
+    --ring: 32 95% 34%;
   }
   html.dark[data-accent="amber"] {
     --primary: 38 92% 50%;
@@ -150,6 +151,20 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  /* Same for visitors whose OS asks for less motion (the public site has no panel setting). */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
 @layer base {
@@ -183,6 +198,18 @@
 
   ::selection {
     @apply bg-primary/30;
+  }
+
+  /* One consistent keyboard focus indicator for links and buttons without their own ring. */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 }
 
@@ -255,6 +282,7 @@
 
   /* Brand gradient text for hero headings. */
   .text-gradient {
-    @apply bg-gradient-to-r from-primary via-fuchsia-500 to-sky-500 bg-clip-text text-transparent;
+    /* sky-600 in light mode: sky-500 on white is 2.8:1, below the 3:1 needed even for large text. */
+    @apply bg-gradient-to-r from-primary via-fuchsia-500 to-sky-600 bg-clip-text text-transparent dark:to-sky-400;
   }
 }

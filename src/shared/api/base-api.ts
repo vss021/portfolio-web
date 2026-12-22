@@ -18,6 +18,7 @@ export const baseApi = createApi({
     "Skill",
     "Timeline",
     "SoftwareApplication",
+    "CodingPlatform",
     "Message",
     "Lead",
     "LeadBoard",

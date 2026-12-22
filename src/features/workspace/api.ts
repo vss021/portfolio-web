@@ -59,6 +59,15 @@ export interface Tool extends ContentBase {
   svg: MediaFile;
 }
 
+export interface CodingPlatform extends ContentBase {
+  name: string;
+  profileUrl: string;
+  /** e.g. "700+ problems solved". */
+  highlight?: string;
+  description?: string;
+  icon: MediaFile;
+}
+
 export interface Message {
   _id: string;
   senderName: string;
@@ -73,6 +82,7 @@ export interface Profile {
   _id: string;
   fullName: string;
   headline?: string;
+  titles?: string[];
   aboutMe?: string;
   contactEmail?: string;
   phone?: string;
@@ -241,6 +251,30 @@ export const workspaceApi = baseApi.injectEndpoints({
       invalidatesTags: ["SoftwareApplication"],
     }),
 
+    // Coding platforms
+    codingPlatforms: build.query<Paginated<CodingPlatform>, ListParams | void>({
+      query: (params) => ({
+        url: "/client/coding-platforms",
+        params: cleanParams({ ...LIST_DEFAULTS, ...params }),
+      }),
+      transformResponse: unwrapPage<CodingPlatform>,
+      providesTags: ["CodingPlatform"],
+    }),
+    createCodingPlatform: build.mutation<CodingPlatform, ContentBody>({
+      query: (body) => ({ url: "/client/coding-platforms", method: "POST", body }),
+      transformResponse: unwrap<CodingPlatform>,
+      invalidatesTags: ["CodingPlatform"],
+    }),
+    updateCodingPlatform: build.mutation<CodingPlatform, UpdateArgs>({
+      query: ({ id, body }) => ({ url: `/client/coding-platforms/${id}`, method: "PATCH", body }),
+      transformResponse: unwrap<CodingPlatform>,
+      invalidatesTags: ["CodingPlatform"],
+    }),
+    deleteCodingPlatform: build.mutation<void, string>({
+      query: (id) => ({ url: `/client/coding-platforms/${id}`, method: "DELETE" }),
+      invalidatesTags: ["CodingPlatform"],
+    }),
+
     // Messages
     messages: build.query<Paginated<Message>, ListParams & { isRead?: boolean }>({
       query: (params) => ({ url: "/client/messages", params: cleanParams({ limit: 20, ...params }) }),
@@ -283,6 +317,10 @@ export const {
   useCreateToolMutation,
   useUpdateToolMutation,
   useDeleteToolMutation,
+  useCodingPlatformsQuery,
+  useCreateCodingPlatformMutation,
+  useUpdateCodingPlatformMutation,
+  useDeleteCodingPlatformMutation,
   useMessagesQuery,
   useMarkMessageReadMutation,
   useDeleteMessageMutation,

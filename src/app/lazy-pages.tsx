@@ -31,6 +31,7 @@ export const ProjectEditorPage = page(workspace, "ProjectEditorPage");
 export const SkillsPage = page(workspace, "SkillsPage");
 export const TimelinePage = page(workspace, "TimelinePage");
 export const ToolsPage = page(workspace, "ToolsPage");
+export const CodingPlatformsPage = page(workspace, "CodingPlatformsPage");
 export const MessagesPage = page(workspace, "MessagesPage");
 
 export const ProfileSettingsPage = page(settings, "ProfileSettingsPage");

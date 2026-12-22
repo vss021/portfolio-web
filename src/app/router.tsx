@@ -11,6 +11,7 @@ import { DashboardLayout } from "./layouts/dashboard-layout";
 import { PublicLayout } from "./layouts/public-layout";
 import {
   BookingPage,
+  CodingPlatformsPage,
   InvitePage,
   MessagesPage,
   OnboardingPage,
@@ -109,6 +110,7 @@ export const router = createBrowserRouter(
             { path: "skills", element: <SkillsPage /> },
             { path: "timeline", element: <TimelinePage /> },
             { path: "tools", element: <ToolsPage /> },
+            { path: "coding-platforms", element: <CodingPlatformsPage /> },
           ],
         },
         {
