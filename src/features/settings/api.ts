@@ -32,7 +32,17 @@ export const settingsApi = baseApi.injectEndpoints({
         );
       },
     }),
+    /** Ends every session of this user, including this one (the cookie is cleared too). */
+    logoutAll: build.mutation<{ revoked: number }, void>({
+      query: () => ({ url: "/auth/logout-all", method: "POST" }),
+      transformResponse: unwrap<{ revoked: number }>,
+      // Like logout: nothing from this session may stay cached once it has ended.
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        const result = await queryFulfilled.catch(() => undefined);
+        if (result) dispatch(baseApi.util.resetApiState());
+      },
+    }),
   }),
 });
 
-export const { useUpdateProfileMutation } = settingsApi;
+export const { useUpdateProfileMutation, useLogoutAllMutation } = settingsApi;

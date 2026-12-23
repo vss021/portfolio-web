@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  ChevronRight,
   ExternalLink,
   LogOut,
   Menu,
@@ -11,13 +12,16 @@ import {
   UserRound,
 } from "lucide-react";
 import { Suspense, useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useLogoutMutation, useSession } from "@/features/auth";
+import { usePlatformDashboardQuery } from "@/features/platform/api";
 import { PanelPreferencesProvider, usePanelPreferencesContext } from "@/features/preferences";
+import { useMessagesQuery, useTenantKeysQuery } from "@/features/workspace/api";
 import { UnsavedChangesGuard } from "@/shared/components/edit-mode";
 import { LoadingState } from "@/shared/components/states";
 import { UserAvatar } from "@/shared/components/user-avatar";
+import { PERMISSIONS } from "@/shared/config/permissions";
 import { useTheme } from "@/shared/hooks/use-theme";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
@@ -32,66 +36,115 @@ import {
 } from "@/shared/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
 
-import { useNavigation } from "../navigation";
+import { type NavItem, useCurrentNav, useNavigation } from "../navigation";
+
+/** Live numbers beside nav labels. Each query runs only for users who can see that item. */
+const useNavCounts = (): Record<NonNullable<NavItem["count"]>, number | undefined> => {
+  const { can } = useSession();
+  const unread = useMessagesQuery(
+    { isRead: false, limit: 1 },
+    { skip: !can(PERMISSIONS.MESSAGES_READ), pollingInterval: 120_000 },
+  );
+  const platform = usePlatformDashboardQuery(undefined, {
+    skip: !can(PERMISSIONS.PLATFORM_DASHBOARD_READ),
+    pollingInterval: 120_000,
+  });
+  return {
+    unreadMessages: unread.data?.meta.total,
+    newRequests: platform.data?.leads.counts.new_request,
+  };
+};
 
 const SidebarNav = ({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) => {
   const sections = useNavigation();
+  const counts = useNavCounts();
 
   return (
     <nav aria-label="Dashboard" className={cn("grid", collapsed ? "gap-3" : "gap-6")}>
       {sections.map((section, i) => (
-        <div key={section.title ?? i} className="grid gap-1">
+        <div key={section.title ?? i} className="grid gap-0.5">
           {section.title &&
             (collapsed ? (
               i > 0 && <hr className="mx-2 mb-2" />
             ) : (
-              <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="px-3 pb-1.5 text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
                 {section.title}
               </p>
             ))}
-          {section.items.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={`${to}-${label}`}
-              to={to}
-              end={end}
-              onClick={onNavigate}
-              title={collapsed ? label : undefined}
-              aria-label={collapsed ? label : undefined}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-3 rounded-md py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                  collapsed ? "justify-center px-2" : "px-3",
-                  isActive && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
-                )
-              }
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {!collapsed && label}
-            </NavLink>
-          ))}
+          {section.items.map(({ to, label, icon: Icon, end, count }) => {
+            const n = count ? counts[count] : undefined;
+            const name = n ? `${label} (${n} new)` : label;
+            return (
+              <NavLink
+                key={`${to}-${label}`}
+                to={to}
+                end={end}
+                onClick={onNavigate}
+                title={collapsed ? name : undefined}
+                aria-label={collapsed || n ? name : undefined}
+                className={({ isActive }) =>
+                  cn(
+                    "group relative flex h-9 items-center gap-3 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+                    collapsed ? "justify-center px-2" : "px-3",
+                    // Signature detail shared with the public site: an accent edge on the current item.
+                    isActive &&
+                      "bg-accent text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary",
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon aria-hidden className={cn("h-4 w-4 shrink-0", isActive && "text-primary")} />
+                    {!collapsed && <span className="truncate">{label}</span>}
+                    {n ? (
+                      collapsed ? (
+                        <span
+                          aria-hidden
+                          className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden
+                          className="ml-auto rounded-md bg-primary px-1.5 text-xs font-semibold tabular-nums leading-5 text-primary-foreground"
+                        >
+                          {n > 99 ? "99+" : n}
+                        </span>
+                      )
+                    ) : null}
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
         </div>
       ))}
     </nav>
   );
 };
 
+/** Who and where: the workspace (or platform) this console manages. */
 const Brand = ({ collapsed = false }: { collapsed?: boolean }) => {
   const { user, tenant } = useSession();
-  const title = user?.role === "super_admin" ? "Platform Console" : "Workspace";
-  if (collapsed) {
-    return (
-      <span
-        title={title}
-        className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground"
-      >
-        {title.charAt(0)}
-      </span>
-    );
-  }
+  const platform = user?.role === "super_admin";
+  const title = platform ? "Platform console" : (tenant?.name ?? "Workspace");
+  const subtitle = platform ? "Super admin" : "Portfolio workspace";
+
   return (
-    <div className="grid gap-1 px-3">
-      <span className="text-lg font-semibold">{title}</span>
-      <span className="truncate text-xs text-muted-foreground">{tenant?.name ?? "All tenants"}</span>
+    <div className={cn("flex min-w-0 items-center gap-3", collapsed && "justify-center")}>
+      <span
+        aria-hidden
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-foreground text-sm font-semibold text-background"
+      >
+        {title.charAt(0).toUpperCase()}
+      </span>
+      {collapsed ? (
+        <span className="sr-only">{title}</span>
+      ) : (
+        <span className="grid min-w-0 leading-tight">
+          <span className="truncate text-sm font-semibold">{title}</span>
+          <span className="truncate text-xs text-muted-foreground">{subtitle}</span>
+        </span>
+      )}
     </div>
   );
 };
@@ -107,8 +160,11 @@ const TenantStatusBanner = () => {
     offboarding: "Your workspace is being offboarded. Content is read-only.",
   };
   return (
-    <div role="status" className="flex items-start gap-3 border-b bg-amber-500/10 px-6 py-3 text-sm">
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+    <div
+      role="status"
+      className="flex items-start gap-3 border-b border-warning/30 bg-warning-subtle px-4 py-2.5 text-sm lg:px-8"
+    >
+      <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
       <p>{copy[tenant.status] ?? `Workspace status: ${tenant.status}`}</p>
     </div>
   );
@@ -116,12 +172,11 @@ const TenantStatusBanner = () => {
 
 const UserMenu = () => {
   const { user } = useSession();
-  const { theme } = useTheme();
+  const { resolvedTheme } = useTheme();
   const { save } = usePanelPreferencesContext();
   const [logout] = useLogoutMutation();
   const navigate = useNavigate();
-  const isDark =
-    theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const isDark = resolvedTheme === "dark";
 
   const signOut = async () => {
     await logout();
@@ -131,23 +186,23 @@ const UserMenu = () => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="gap-2 px-2">
-          <UserAvatar name={user?.fullName} className="h-8 w-8 text-xs" />
+        <Button variant="ghost" className="h-10 gap-2 px-2" aria-label={`Account: ${user?.fullName ?? ""}`}>
+          <UserAvatar name={user?.fullName} className="h-7 w-7 text-xs" />
           <span className="hidden max-w-40 truncate sm:inline">{user?.fullName}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="grid gap-1 font-normal">
           <span className="truncate text-sm font-medium text-foreground">{user?.fullName}</span>
           <span className="truncate text-xs text-muted-foreground">{user?.email}</span>
           <Badge variant="secondary" className="mt-1 w-fit">
-            {user?.role === "super_admin" ? "Super Admin" : "Admin"}
+            {user?.role === "super_admin" ? "Super admin" : "Client admin"}
           </Badge>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link to="/dashboard/settings/profile">
-            <UserRound /> Profile
+            <UserRound /> My profile
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
@@ -156,14 +211,9 @@ const UserMenu = () => {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void save({ theme: isDark ? "light" : "dark" })}>
-          {isDark ? <Sun /> : <Moon />} {isDark ? "Light" : "Dark"} mode
+          {isDark ? <Sun /> : <Moon />} Switch to {isDark ? "light" : "dark"} mode
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <a href="/" target="_blank" rel="noreferrer">
-            <ExternalLink /> Public portfolio
-          </a>
-        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void signOut()}>
           <LogOut /> Sign out
         </DropdownMenuItem>
@@ -172,61 +222,176 @@ const UserMenu = () => {
   );
 };
 
+/** "Portfolio › Projects": where you are, since page titles scroll away. */
+const Breadcrumb = () => {
+  const { pathname } = useLocation();
+  const current = useCurrentNav(pathname);
+  if (!current) return null;
+  const deeper = pathname.replace(/\/$/, "") !== current.item.to;
+  return (
+    <nav aria-label="Breadcrumb" className="min-w-0">
+      <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+        {current.section && (
+          <li className="hidden items-center gap-1.5 text-muted-foreground sm:flex">
+            {current.section}
+            <ChevronRight aria-hidden className="h-3.5 w-3.5" />
+          </li>
+        )}
+        <li className="truncate font-medium">
+          {deeper ? (
+            <Link to={current.item.to} className="hover:underline">
+              {current.item.label}
+            </Link>
+          ) : (
+            <span aria-current="page">{current.item.label}</span>
+          )}
+        </li>
+      </ol>
+    </nav>
+  );
+};
+
+/**
+ * Opens the client's own site: the first allowed site on their active key.
+ * Clients host their own frontend, so this app's "/" is not their site. With
+ * no allowed site set yet, it points to Site connection instead.
+ */
+const PublicSiteLink = ({ collapsed }: { collapsed?: boolean }) => {
+  const { user, can } = useSession();
+  const isClient = user?.role !== "super_admin" && can(PERMISSIONS.TENANT_KEY_READ);
+  const { data: keys } = useTenantKeysQuery(undefined, { skip: !isClient });
+  if (!isClient) return null;
+  const siteUrl = keys?.find((k) => k.status === "active")?.allowedOrigins[0];
+
+  if (!siteUrl) {
+    return (
+      <Link
+        to="/dashboard/site-connection"
+        title={collapsed ? "Connect your site" : undefined}
+        className={cn(
+          "flex h-9 items-center gap-3 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+          collapsed ? "justify-center px-2" : "px-3",
+        )}
+      >
+        <ExternalLink aria-hidden className="h-4 w-4 shrink-0" />
+        {collapsed ? <span className="sr-only">Connect your site</span> : "Connect your site"}
+      </Link>
+    );
+  }
+
+  return (
+    <a
+      href={siteUrl}
+      target="_blank"
+      rel="noreferrer"
+      title={collapsed ? "View public site (opens in a new tab)" : undefined}
+      className={cn(
+        "flex h-9 items-center gap-3 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+        collapsed ? "justify-center px-2" : "px-3",
+      )}
+    >
+      <ExternalLink aria-hidden className="h-4 w-4 shrink-0" />
+      {collapsed ? (
+        <span className="sr-only">View public site (opens in a new tab)</span>
+      ) : (
+        <>
+          View public site<span className="sr-only"> (opens in a new tab)</span>
+        </>
+      )}
+    </a>
+  );
+};
+
 const Shell = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { effective, save } = usePanelPreferencesContext();
   const collapsed = effective.sidebar === "collapsed";
   const compact = effective.density === "compact";
+  const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
 
   return (
     <div className="flex min-h-screen bg-background">
       <aside
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col gap-6 overflow-y-auto border-r bg-muted/20 py-6 transition-[width] lg:flex",
+          "sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-[hsl(var(--chrome))] transition-[width] lg:flex",
           collapsed ? "w-16" : "w-64",
         )}
       >
-        <Brand collapsed={collapsed} />
-        <div className={collapsed ? "px-2" : "px-3"}>
+        <div className={cn("flex h-14 shrink-0 items-center border-b", collapsed ? "px-2" : "px-4")}>
+          <Brand collapsed={collapsed} />
+        </div>
+        <div className={cn("flex-1 overflow-y-auto py-4", collapsed ? "px-2" : "px-3")}>
           <SidebarNav collapsed={collapsed} />
+        </div>
+        <div className={cn("grid gap-0.5 border-t py-2", collapsed ? "px-2" : "px-3")}>
+          <PublicSiteLink collapsed={collapsed} />
+          <button
+            type="button"
+            onClick={() => void save({ sidebar: collapsed ? "expanded" : "collapsed" })}
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            className={cn(
+              "flex h-9 items-center gap-3 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+              collapsed ? "justify-center px-2" : "px-3",
+            )}
+          >
+            {collapsed ? (
+              <PanelLeftOpen aria-hidden className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose aria-hidden className="h-4 w-4" />
+            )}
+            {!collapsed && "Collapse"}
+          </button>
         </div>
       </aside>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-72">
+        <SheetContent side="left" className="flex w-72 flex-col gap-0 p-0">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
-          <Brand />
-          <SidebarNav onNavigate={() => setMobileOpen(false)} />
+          <div className="flex h-14 shrink-0 items-center border-b px-4">
+            <Brand />
+          </div>
+          <div className="flex-1 overflow-y-auto px-3 py-4">
+            <SidebarNav onNavigate={() => setMobileOpen(false)} />
+          </div>
+          <div className="border-t px-3 py-2">
+            <PublicSiteLink />
+          </div>
         </SheetContent>
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur lg:px-6">
+        {/* Keyboard users can jump past the sidebar and top bar. */}
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
+        >
+          Skip to content
+        </a>
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-[hsl(var(--chrome))] px-2 sm:px-4 lg:px-8">
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden"
+            className="h-10 w-10 lg:hidden"
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation"
           >
             <Menu />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="hidden lg:inline-flex"
-            onClick={() => void save({ sidebar: collapsed ? "expanded" : "collapsed" })}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-          </Button>
+          <Breadcrumb />
           <div className="ml-auto">
             <UserMenu />
           </div>
         </header>
         <TenantStatusBanner />
-        <main className={cn("flex-1", compact ? "p-3 lg:p-5" : "p-4 lg:p-8")}>
+        <main
+          id="main"
+          tabIndex={-1}
+          className={cn(
+            "mx-auto w-full max-w-[90rem] flex-1 focus:outline-none",
+            compact ? "p-3 lg:p-5" : "p-4 sm:p-6 lg:p-8",
+          )}
+        >
           <Suspense fallback={<LoadingState />}>
             <Outlet />
           </Suspense>

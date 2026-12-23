@@ -31,14 +31,14 @@ export const InvitationStatus = ({ lead }: { lead: Lead }) => {
     <section
       className={cn(
         "grid gap-3 rounded-lg border p-4",
-        expired ? "border-amber-500/40 bg-amber-500/5" : "border-primary/30 bg-primary/5",
+        expired ? "border-warning/40 bg-warning-subtle" : "border-primary/30 bg-primary/5",
       )}
     >
       <div className="flex items-start gap-3">
         <span
           className={cn(
             "flex h-9 w-9 shrink-0 items-center justify-center rounded-full [&_svg]:h-4 [&_svg]:w-4",
-            expired ? "bg-amber-500/15 text-amber-500" : "bg-primary/15 text-primary",
+            expired ? "bg-warning/15 text-warning" : "bg-primary/15 text-primary",
           )}
         >
           {expired ? <TriangleAlert /> : sentAt ? <MailCheck /> : <Clock />}
@@ -66,7 +66,7 @@ export const InvitationStatus = ({ lead }: { lead: Lead }) => {
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">{expired ? "Expired" : "Expires"}</dt>
-            <dd className={cn(expired && "text-amber-500")}>{formatDateTime(expiresAt)}</dd>
+            <dd className={cn(expired && "text-warning")}>{formatDateTime(expiresAt)}</dd>
           </div>
         </dl>
       )}

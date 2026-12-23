@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LocateFixed } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo } from "react";
+import { LocateFixed, LogOut } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { z } from "zod";
 
@@ -13,6 +14,7 @@ import {
   useSession,
 } from "@/features/auth";
 import { getErrorMessage, getFieldErrors } from "@/shared/api/errors";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { DiscardChangesDialog, EditableFieldset, EditActions } from "@/shared/components/edit-mode";
 import { FormField } from "@/shared/components/form-field";
 import { PageHeader } from "@/shared/components/page-header";
@@ -25,7 +27,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/sha
 import { Input } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
 
-import { useUpdateProfileMutation } from "../api";
+import { useLogoutAllMutation, useUpdateProfileMutation } from "../api";
 import { SettingsNav } from "../components/settings-nav";
 
 /** Mirrors backend/src/modules/account/account.schemas.ts. */
@@ -77,9 +79,58 @@ export const ProfileSettingsPage = () => {
         <div className="grid content-start gap-6">
           <SummaryCard />
           <EmailCard user={user} />
+          <SessionsCard />
         </div>
       </div>
     </div>
+  );
+};
+
+/** Ends every signed-in session, e.g. after using a shared computer or losing a device. */
+const SessionsCard = () => {
+  const navigate = useNavigate();
+  const [logoutAll, { isLoading }] = useLogoutAllMutation();
+  const [confirming, setConfirming] = useState(false);
+
+  const signOutEverywhere = async () => {
+    try {
+      const { revoked } = await logoutAll().unwrap();
+      setConfirming(false);
+      toast.success(
+        revoked > 1
+          ? `Signed out of ${revoked} sessions. Sign in again to continue.`
+          : "Signed out everywhere.",
+      );
+      navigate("/login", { replace: true });
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Sessions</CardTitle>
+        <CardDescription>
+          Signed in somewhere you no longer use? End every session, including this one.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button variant="outline" onClick={() => setConfirming(true)}>
+          <LogOut /> Sign out of all devices
+        </Button>
+      </CardContent>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Sign out of all devices?"
+        description="Every browser and device signed in to this account is signed out, including this one. You'll need your password to sign in again."
+        confirmLabel="Sign out everywhere"
+        destructive
+        loading={isLoading}
+        onConfirm={() => void signOutEverywhere()}
+      />
+    </Card>
   );
 };
 

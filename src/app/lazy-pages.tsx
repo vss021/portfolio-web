@@ -10,6 +10,11 @@ const page = <M extends Record<string, unknown>>(
 ): LazyExoticComponent<ComponentType> =>
   lazy(() => load().then((m) => ({ default: m[name] as ComponentType })));
 
+/** The dashboard shell (and the platform/workspace APIs it uses) stays out of the public bundle. */
+export const DashboardLayout = lazy(() =>
+  import("./layouts/dashboard-layout").then((m) => ({ default: m.DashboardLayout })),
+);
+
 const platform = () => import("@/features/platform");
 const workspace = () => import("@/features/workspace");
 
@@ -23,6 +28,7 @@ export const InvitePage = page(booking, "InvitePage");
 export const OnboardingPage = page(platform, "OnboardingPage");
 export const TenantsPage = page(platform, "TenantsPage");
 export const PlatformOverviewPage = page(platform, "PlatformOverviewPage");
+export const AuditLogPage = page(platform, "AuditLogPage");
 
 export const WorkspaceOverviewPage = page(workspace, "WorkspaceOverviewPage");
 export const ProfilePage = page(workspace, "ProfilePage");
@@ -33,6 +39,8 @@ export const TimelinePage = page(workspace, "TimelinePage");
 export const ToolsPage = page(workspace, "ToolsPage");
 export const CodingPlatformsPage = page(workspace, "CodingPlatformsPage");
 export const MessagesPage = page(workspace, "MessagesPage");
+export const SiteConnectionPage = page(workspace, "SiteConnectionPage");
+export const ActivityPage = page(workspace, "ActivityPage");
 
 export const ProfileSettingsPage = page(settings, "ProfileSettingsPage");
 /** Takes props (start-page options), so it keeps its own type instead of going through `page()`. */

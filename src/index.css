@@ -8,57 +8,109 @@
  * and the brand colour stay consistent across the whole app.
  */
 @layer base {
+  /*
+   * Dashboard ("console"): the public site's cool navy neutrals, no shadows,
+   * 8px corners. The accent is the user's panel preference (violet default).
+   * Text pairs pass WCAG AA (muted text: 6.6:1 light, 7.4:1 dark).
+   */
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
+    --background: 210 25% 98%;
+    --foreground: 214 45% 13%;
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
+    --card-foreground: 214 45% 13%;
     --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
+    --popover-foreground: 214 45% 13%;
 
     /* Brand: violet */
-    --primary: 262 83% 58%;
+    --primary: 262 70% 54%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
+    --secondary: 214 25% 94%;
+    --secondary-foreground: 214 45% 13%;
+    --muted: 214 25% 94%;
+    --muted-foreground: 214 16% 38%;
+    --accent: 214 25% 93%;
+    --accent-foreground: 214 45% 13%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 262 83% 58%;
-    --radius: 0.75rem;
+    --border: 214 20% 88%;
+    /* 3:1 against the page so empty fields stay identifiable. */
+    --input: 214 14% 62%;
+    --ring: 262 70% 54%;
+    --radius: 0.5rem;
+    /* Sidebar and top bar: one step off the page. */
+    --chrome: 0 0% 100%;
+    /* Status (not action): "Live", "200 OK". */
+    --ok: 152 60% 30%;
+
+    /*
+     * Status (badges, inline alerts, banners, timeline dots). Never decoration.
+     * Foregrounds are ≥4.5:1 on background, card and their own -subtle.
+     */
+    --success: 163 94% 24%;
+    --success-subtle: 152 60% 94%;
+    --warning: 32 95% 30%;
+    --warning-subtle: 40 90% 93%;
+    --info: 201 96% 32%;
+    --info-subtle: 204 90% 95%;
+    /* "In motion" states, distinct from the --primary accent. */
+    --progress: 262 52% 47%;
+    --progress-subtle: 262 60% 96%;
+    --danger-subtle: 0 85% 96%;
+
+    /* Data visualisation: colour-blind-aware order, ≥3:1 on card. */
+    --chart-1: 221 83% 53%;
+    --chart-2: 173 80% 30%;
+    --chart-3: 32 95% 44%;
+    --chart-4: 330 70% 48%;
+    --chart-5: 215 16% 47%;
+    color-scheme: light;
   }
 
   .dark {
-    --background: 240 10% 4%;
-    --foreground: 0 0% 98%;
-    --card: 240 8% 6.5%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 8% 6.5%;
-    --popover-foreground: 0 0% 98%;
+    --background: 214 35% 7.5%;
+    --foreground: 210 30% 94%;
+    --card: 214 32% 10.5%;
+    --card-foreground: 210 30% 94%;
+    --popover: 214 32% 12%;
+    --popover-foreground: 210 30% 94%;
 
-    --primary: 263 75% 64%;
+    --primary: 263 75% 68%;
     /* Dark text on the brand colour: white on light violet/blue/emerald fails WCAG AA (≤4.2:1). */
     --primary-foreground: 240 10% 4%;
 
-    --secondary: 240 4% 14%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 4% 14%;
-    --muted-foreground: 240 5% 65%;
-    --accent: 240 4% 14%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 45%;
-    --destructive-foreground: 0 0% 98%;
+    --secondary: 214 26% 15%;
+    --secondary-foreground: 210 30% 94%;
+    --muted: 214 26% 15%;
+    --muted-foreground: 213 18% 66%;
+    --accent: 214 26% 16%;
+    --accent-foreground: 210 30% 94%;
+    --destructive: 0 70% 58%;
+    --destructive-foreground: 0 0% 6%;
 
-    --border: 240 4% 16%;
-    --input: 240 4% 16%;
-    --ring: 263 75% 64%;
+    --border: 214 24% 18%;
+    --input: 214 16% 36%;
+    --ring: 263 75% 68%;
+    --chrome: 214 34% 9.5%;
+    --ok: 151 50% 53%;
+
+    --success: 158 64% 52%;
+    --success-subtle: 160 45% 12%;
+    --warning: 43 96% 56%;
+    --warning-subtle: 38 55% 13%;
+    --info: 198 93% 60%;
+    --info-subtle: 204 55% 13%;
+    --progress: 258 90% 76%;
+    --progress-subtle: 262 35% 16%;
+    --danger-subtle: 0 45% 14%;
+
+    --chart-1: 217 91% 65%;
+    --chart-2: 172 66% 50%;
+    --chart-3: 43 96% 58%;
+    --chart-4: 330 80% 68%;
+    --chart-5: 215 20% 65%;
+    color-scheme: dark;
   }
 }
 
@@ -121,18 +173,21 @@
     --radius: 0rem;
   }
   html[data-radius="small"] {
-    --radius: 0.375rem;
+    --radius: 0.25rem;
   }
   html[data-radius="large"] {
-    --radius: 1.125rem;
+    --radius: 0.875rem;
   }
 
-  /* Every rem-based size (text, spacing, controls) scales with these. */
+  /*
+   * Every rem-based size (text, spacing, controls) scales with these. Percentages,
+   * not px, so the browser's own text-size setting still applies on top.
+   */
   html[data-font-size="small"] {
-    font-size: 14px;
+    font-size: 87.5%;
   }
   html[data-font-size="large"] {
-    font-size: 18px;
+    font-size: 112.5%;
   }
 
   html[data-density="compact"] {
@@ -174,26 +229,36 @@
 
   html {
     scroll-behavior: smooth;
-    /* No visible scrollbars: scrolling still works with wheel, touch and keyboard. */
+  }
+
+  /*
+   * Scrollbars stay visible (they are the only cue that a wide table or a long
+   * list scrolls), but thin and tinted to the theme.
+   */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+
+  /* Opt-in for strips that scroll by design and show their own affordance (tab rails, chip rows). */
+  .scrollbar-none {
     scrollbar-width: none;
   }
-  html::-webkit-scrollbar,
-  body::-webkit-scrollbar {
+  .scrollbar-none::-webkit-scrollbar {
     display: none;
+  }
+
+  /* ThemeProvider sets this for one frame so a theme switch doesn't animate every colour. */
+  html.theme-switching *,
+  html.theme-switching *::before,
+  html.theme-switching *::after {
+    transition: none !important;
   }
 
   body {
     @apply bg-background font-sans text-foreground antialiased;
     /* Prevent accidental sideways scrolling on small screens. */
     overflow-x: clip;
-  }
-
-  /* Inner scroll areas (tables, dialogs, sheets, lists) hide their bars too. */
-  * {
-    scrollbar-width: none;
-  }
-  *::-webkit-scrollbar {
-    display: none;
   }
 
   ::selection {
@@ -240,6 +305,7 @@
     --border: 214 22% 86%;
     --input: 213 14% 58%; /* 3:1 so form fields stay identifiable */
     --ring: 34 100% 30%;
+    --ok: 150 60% 30%; /* #1f7a4d, 5.3:1 on background */
     --radius: 0.375rem;
     --font-site: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
     /* Visitor's browser text size, not the dashboard's saved font-size preference. */
@@ -265,6 +331,7 @@
     --border: 214 26% 21%;
     --input: 213 20% 38%;
     --ring: 39 88% 60%;
+    --ok: 151 50% 53%; /* #4cc38a, 8.6:1 on background */
     /* Native scrollbars, inputs and selects follow the dark theme. */
     color-scheme: dark;
   }

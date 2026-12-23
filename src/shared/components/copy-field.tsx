@@ -1,5 +1,5 @@
 import { Check, Copy } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { copyToClipboard } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -9,25 +9,41 @@ export const CopyField = ({
   label,
   value,
   secret = false,
+  onCopied,
 }: {
   label: string;
   value: string;
   secret?: boolean;
+  /** Called after a successful copy (e.g. to unlock "I've stored the key"). */
+  onCopied?: () => void;
 }) => {
-  const [copied, setCopied] = useState(false);
+  const id = useId();
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   const copy = async () => {
     if (await copyToClipboard(value)) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      setState("copied");
+      onCopied?.();
+      setTimeout(() => setState("idle"), 1500);
+    } else {
+      setState("failed");
     }
   };
 
   return (
     <div className="grid gap-1.5">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span id={id} className="text-sm font-medium">
+        {label}
+      </span>
       <div className="flex items-center gap-2 rounded-md border bg-muted/40 p-2">
-        <code className={`min-w-0 flex-1 break-all text-sm ${secret ? "font-semibold" : ""}`}>{value}</code>
+        <code
+          aria-labelledby={id}
+          // Clicking selects the whole value, so a manual Ctrl+C works when the clipboard API doesn't.
+          onClick={(e) => window.getSelection()?.selectAllChildren(e.currentTarget)}
+          className={`min-w-0 flex-1 cursor-text select-all break-all font-code text-sm ${secret ? "font-semibold" : ""}`}
+        >
+          {value}
+        </code>
         <Button
           type="button"
           variant="ghost"
@@ -35,9 +51,16 @@ export const CopyField = ({
           onClick={() => void copy()}
           aria-label={`Copy ${label}`}
         >
-          {copied ? <Check className="text-emerald-500" /> : <Copy />}
+          {state === "copied" ? <Check className="text-success" /> : <Copy />}
         </Button>
       </div>
+      <p aria-live="polite" className="text-xs text-muted-foreground empty:hidden">
+        {state === "copied"
+          ? "Copied."
+          : state === "failed"
+            ? "Copy failed. Select the value and press Ctrl+C."
+            : ""}
+      </p>
     </div>
   );
 };

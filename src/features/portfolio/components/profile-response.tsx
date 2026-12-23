@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { type PublicProfile, useSkillsQuery, useTimelinesQuery } from "../api";
-import { personal } from "../config/personal";
+import { roleOf } from "../lib/site-profile";
 
 /** One JSON line: `"key": value,` with keys in ink and values in the muted tone. */
 const JsonLine = ({ name, children, last }: { name: string; children: ReactNode; last?: boolean }) => (
@@ -28,18 +28,21 @@ export const ProfileResponse = ({ profile }: { profile: PublicProfile }) => {
   const current = (timelines?.items ?? []).find(
     (t) => (t.kind ?? "experience") === "experience" && /present/i.test(t.timeline.to ?? ""),
   );
-  const role = profile.titles?.[0] ?? personal.typewriterWords[0];
+  const role = roleOf(profile);
 
   return (
     <figure
       aria-hidden
-      className="overflow-hidden rounded-lg border border-l-[3px] border-l-primary bg-card font-code text-[0.8125rem] leading-6 sm:text-sm"
+      className="overflow-hidden rounded-surface border bg-card font-code text-[0.8125rem] leading-6"
     >
       <figcaption className="flex items-center justify-between gap-3 border-b px-4 py-2.5 text-muted-foreground">
         <span className="truncate">
           <span className="font-medium text-foreground">GET</span> /api/v1/public/portfolio/profile
         </span>
-        <span className="shrink-0 text-primary">200 OK</span>
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-ok">
+          <span className="h-1.5 w-1.5 rounded-full bg-current" />
+          200 OK
+        </span>
       </figcaption>
       <pre className="overflow-x-auto px-4 py-4">
         <code>
@@ -47,17 +50,16 @@ export const ProfileResponse = ({ profile }: { profile: PublicProfile }) => {
           <JsonLine name="name">
             <JsonString value={profile.fullName} />
           </JsonLine>
-          <JsonLine name="role">
-            <JsonString value={role} />
-          </JsonLine>
+          {role && (
+            <JsonLine name="role">
+              <JsonString value={role} />
+            </JsonLine>
+          )}
           {current?.organization && (
             <JsonLine name="company">
               <JsonString value={current.organization.split(",")[0] ?? current.organization} />
             </JsonLine>
           )}
-          <JsonLine name="location">
-            <JsonString value={personal.location} />
-          </JsonLine>
           {stack.length > 0 && (
             <JsonLine name="stack">
               <span className="text-muted-foreground">[</span>
@@ -71,9 +73,6 @@ export const ProfileResponse = ({ profile }: { profile: PublicProfile }) => {
               <span className="text-muted-foreground">]</span>
             </JsonLine>
           )}
-          <JsonLine name="openToWork" last>
-            <span className="text-primary">{String(personal.openToWork)}</span>
-          </JsonLine>
           <span className="text-muted-foreground">{"}"}</span>
         </code>
       </pre>

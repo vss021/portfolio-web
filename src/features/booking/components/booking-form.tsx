@@ -145,7 +145,7 @@ export const BookingForm = ({ onSuccess }: { onSuccess: (values: BookingValues) 
         >
           Add optional details
           <span className="flex items-center gap-2 text-xs font-normal">
-            Phone, role, preferred call time, notes
+            Phone, role, notes
             <ChevronDown className={cn("h-4 w-4 transition-transform", optionalOpen && "rotate-180")} />
           </span>
         </button>
@@ -237,7 +237,7 @@ export const BookingForm = ({ onSuccess }: { onSuccess: (values: BookingValues) 
       )}
 
       <div className="grid gap-3">
-        <Button type="submit" variant="brand" size="xl" loading={isLoading} className="w-full">
+        <Button type="submit" size="lg" loading={isLoading} className="w-full">
           {isLoading ? "Sending request…" : "Request my workspace"}
           {!isLoading && <ArrowRight />}
         </Button>

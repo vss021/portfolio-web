@@ -3,19 +3,27 @@ import * as React from "react";
 
 import { cn } from "@/shared/lib/utils";
 
+/* Semantic variants lead with a dot so state is not told by colour alone. */
+const dot = "before:h-1.5 before:w-1.5 before:shrink-0 before:rounded-full before:bg-current";
+
 export const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
+  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium transition-colors",
   {
     variants: {
       variant: {
         default: "border-transparent bg-primary text-primary-foreground",
         secondary: "border-transparent bg-secondary text-secondary-foreground",
+        /** Solid red: rare emphasis only. Status badges use `danger`. */
         destructive: "border-transparent bg-destructive text-destructive-foreground",
         outline: "text-foreground",
-        success: "border-transparent bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-        warning: "border-transparent bg-amber-500/15 text-amber-700 dark:text-amber-400",
-        info: "border-transparent bg-sky-500/15 text-sky-700 dark:text-sky-400",
-        violet: "border-transparent bg-violet-500/15 text-violet-700 dark:text-violet-400",
+        success: `border-transparent bg-success-subtle text-success ${dot}`,
+        warning: `border-transparent bg-warning-subtle text-warning ${dot}`,
+        info: `border-transparent bg-info-subtle text-info ${dot}`,
+        /** "In motion" states (contacted, awaiting acceptance). */
+        progress: `border-transparent bg-progress-subtle text-progress ${dot}`,
+        /** @deprecated Use `progress`. Kept so existing call sites compile. */
+        violet: `border-transparent bg-progress-subtle text-progress ${dot}`,
+        danger: `border-transparent bg-danger-subtle text-danger ${dot}`,
         muted: "border-transparent bg-muted text-muted-foreground",
       },
     },

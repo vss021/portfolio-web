@@ -21,7 +21,7 @@ export interface StageMeta {
   label: string;
   description: string;
   badge: BadgeVariant;
-  /** Tailwind classes for the board column accent. */
+  /** Board column accent: the same status token as the badge (see design guidelines §7.7). */
   accent: string;
 }
 
@@ -30,31 +30,37 @@ export const STAGES: Record<LeadStage, StageMeta> = {
     label: "New request",
     description: "Submitted the booking form",
     badge: "info",
-    accent: "bg-sky-500",
+    accent: "bg-info",
   },
-  contacted: { label: "Contacted", description: "We reached out", badge: "violet", accent: "bg-violet-500" },
-  demo: { label: "Demo", description: "Demo scheduled or done", badge: "warning", accent: "bg-amber-500" },
+  contacted: { label: "Contacted", description: "We reached out", badge: "progress", accent: "bg-progress" },
+  demo: { label: "Demo", description: "Demo scheduled or done", badge: "warning", accent: "bg-warning" },
   approved: {
     label: "Approved",
     description: "Waiting for the client to accept",
-    badge: "success",
-    accent: "bg-emerald-500",
+    // Approval isn't the outcome (acceptance is), so it reads "in motion", not green.
+    badge: "progress",
+    accent: "bg-progress",
   },
   completed: {
     label: "Completed",
     description: "Client accepted; workspace created",
-    badge: "default",
-    accent: "bg-primary",
+    badge: "success",
+    accent: "bg-success",
   },
-  on_hold: { label: "On hold", description: "Paused by either side", badge: "muted", accent: "bg-slate-400" },
+  on_hold: {
+    label: "On hold",
+    description: "Paused by either side",
+    badge: "muted",
+    accent: "bg-muted-foreground/60",
+  },
   no_response: {
     label: "No response",
     description: "Waiting to hear back",
     badge: "muted",
-    accent: "bg-slate-500",
+    accent: "bg-muted-foreground",
   },
-  rejected: { label: "Rejected", description: "Not a fit", badge: "destructive", accent: "bg-red-500" },
-  cancelled: { label: "Cancelled", description: "Withdrawn", badge: "outline", accent: "bg-zinc-500" },
+  rejected: { label: "Rejected", description: "Not a fit", badge: "danger", accent: "bg-danger" },
+  cancelled: { label: "Cancelled", description: "Withdrawn", badge: "outline", accent: "bg-border" },
 };
 
 /** Every stage, in lifecycle order (table filters, menus). */
@@ -124,3 +130,7 @@ export const DEMO_STATUS_LABEL: Record<DemoStatus, string> = {
   no_show: "No-show",
   cancelled: "Cancelled",
 };
+
+/** Narrows an untrusted string (URL param) to a stage; anything else is "no filter". */
+export const parseStage = (value: string | null | undefined): LeadStage | undefined =>
+  value && (STAGE_ORDER as string[]).includes(value) ? (value as LeadStage) : undefined;

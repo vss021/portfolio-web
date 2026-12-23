@@ -1,56 +1,39 @@
-import { ArrowRight, Building2, CalendarClock, Inbox, Rocket, Workflow } from "lucide-react";
+import { ArrowRight, Building2, Inbox, Rocket, Workflow } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { useSession } from "@/features/auth";
 import { PageHeader } from "@/shared/components/page-header";
+import { Panel, PanelEmpty, PanelList, PanelRow } from "@/shared/components/panel";
+import { StatGrid, StatTile } from "@/shared/components/stat-grid";
 import { ErrorState } from "@/shared/components/states";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Skeleton } from "@/shared/ui/misc";
 
-import { usePlatformDashboardQuery } from "../api";
+import { type TenantStatus, usePlatformDashboardQuery } from "../api";
 import { StageBadge, TenantStatusBadge } from "../components/badges";
 
-const Kpi = ({
-  label,
-  value,
-  icon: Icon,
-  to,
-  loading,
-}: {
-  label: string;
-  value: number | undefined;
-  icon: React.ElementType;
-  to: string;
-  loading: boolean;
-}) => (
-  <Link to={to}>
-    <Card className="transition-colors hover:border-primary/50">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardDescription>{label}</CardDescription>
-        <Icon className="h-4 w-4 text-muted-foreground" />
-      </CardHeader>
-      <CardContent>
-        {loading ? <Skeleton className="h-8 w-12" /> : <p className="text-3xl font-semibold">{value ?? 0}</p>}
-      </CardContent>
-    </Card>
-  </Link>
+const ListSkeleton = () => (
+  <div className="grid gap-2 p-[var(--card-pad)]">
+    <Skeleton className="h-10" />
+    <Skeleton className="h-10" />
+  </div>
 );
 
 /** Super Admin home: pipeline health, upcoming demos and tenant counts (no tenant content). */
 export const PlatformOverviewPage = () => {
-  const { user } = useSession();
   const { data, isLoading, error, refetch } = usePlatformDashboardQuery();
   const c = data?.leads.counts;
 
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
 
+  const tenantRows = data ? (Object.entries(data.tenants) as [TenantStatus, number][]) : [];
+  const tenantTotal = tenantRows.reduce((n, [, count]) => n + count, 0);
+
   return (
     <div className="grid gap-6">
       <PageHeader
-        title={`Platform overview`}
-        description={`Signed in as ${user?.fullName ?? ""} (Super Admin)`}
+        title="Platform overview"
+        description="Onboarding pipeline and tenant health. Tenant content stays private to each client."
         actions={
           <Button asChild>
             <Link to="/dashboard/onboarding">
@@ -60,113 +43,128 @@ export const PlatformOverviewPage = () => {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi
+      <StatGrid>
+        <StatTile
           label="New requests"
           value={c?.new_request}
+          hint="Waiting for first contact"
           icon={Inbox}
           to="/dashboard/onboarding?view=table&stage=new_request"
           loading={isLoading}
         />
-        <Kpi
+        <StatTile
           label="In progress"
-          value={c && c.contacted + c.demo + c.approved}
+          // Approved leads are counted once, under "Awaiting acceptance".
+          value={c && c.contacted + c.demo}
+          hint={c ? `${c.contacted} contacted · ${c.demo} in demo` : "Contacted or in demo"}
           icon={Workflow}
           to="/dashboard/onboarding"
           loading={isLoading}
         />
-        <Kpi
-          label="Awaiting client acceptance"
+        <StatTile
+          label="Awaiting acceptance"
           value={c?.approved}
+          hint="Invitation sent to the client"
           icon={Rocket}
           to="/dashboard/onboarding?view=table&stage=approved"
           loading={isLoading}
         />
-        <Kpi
+        <StatTile
           label="Live tenants"
           value={data?.tenants.active}
+          hint={data ? `of ${tenantTotal} workspaces` : undefined}
           icon={Building2}
           to="/dashboard/tenants"
           loading={isLoading}
         />
+      </StatGrid>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Panel flush title="Upcoming demos" description="Scheduled calls, soonest first.">
+          {isLoading ? (
+            <ListSkeleton />
+          ) : !data?.leads.upcomingDemos.length ? (
+            <PanelEmpty>No demos scheduled.</PanelEmpty>
+          ) : (
+            <PanelList>
+              {data.leads.upcomingDemos.map((lead) => (
+                <PanelRow
+                  key={lead._id}
+                  to={`/dashboard/onboarding?lead=${lead._id}`}
+                  title={lead.name}
+                  meta={lead.portfolioName}
+                  aside={<span className="text-foreground">{formatDateTime(lead.demo?.scheduledAt)}</span>}
+                />
+              ))}
+            </PanelList>
+          )}
+        </Panel>
+
+        <Panel
+          flush
+          title="Tenants by status"
+          action={
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/dashboard/tenants">
+                All tenants <ArrowRight />
+              </Link>
+            </Button>
+          }
+        >
+          {isLoading ? (
+            <ListSkeleton />
+          ) : (
+            <PanelList>
+              {tenantRows.map(([status, count]) => (
+                <PanelRow
+                  key={status}
+                  to={`/dashboard/tenants?status=${status}`}
+                  title={<TenantStatusBadge status={status} />}
+                  aside={<span className="font-medium tabular-nums text-foreground">{count}</span>}
+                />
+              ))}
+            </PanelList>
+          )}
+        </Panel>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CalendarClock className="h-4 w-4" /> Upcoming demos
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-2">
-            {isLoading && <Skeleton className="h-20" />}
-            {data?.leads.upcomingDemos.length === 0 && (
-              <p className="text-sm text-muted-foreground">No demos scheduled.</p>
-            )}
-            {data?.leads.upcomingDemos.map((lead) => (
-              <Link
+      <Panel
+        flush
+        title="Latest booking requests"
+        action={
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/dashboard/onboarding?view=table">
+              View all <ArrowRight />
+            </Link>
+          </Button>
+        }
+      >
+        {isLoading ? (
+          <ListSkeleton />
+        ) : !data?.leads.recent.length ? (
+          <PanelEmpty>No requests yet. Share your /booking link to get the first one.</PanelEmpty>
+        ) : (
+          <PanelList>
+            {data.leads.recent.map((lead) => (
+              <PanelRow
                 key={lead._id}
                 to={`/dashboard/onboarding?lead=${lead._id}`}
-                className="flex items-center justify-between gap-4 rounded-md border p-3 hover:bg-muted/50"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{lead.name}</p>
-                  <p className="truncate text-sm text-muted-foreground">{lead.portfolioName}</p>
-                </div>
-                <span className="shrink-0 text-sm">{formatDateTime(lead.demo?.scheduledAt)}</span>
-              </Link>
+                highlight={lead.stage === "new_request"}
+                title={lead.name}
+                meta={lead.portfolioName}
+                aside={
+                  <>
+                    <StageBadge stage={lead.stage} />
+                    <span className="hidden w-24 text-right text-xs sm:inline">
+                      {formatRelative(lead.createdAt)}
+                    </span>
+                  </>
+                }
+              />
             ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Tenants by status</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-2">
-            {isLoading && <Skeleton className="h-24" />}
-            {data &&
-              (Object.entries(data.tenants) as [keyof typeof data.tenants, number][]).map(
-                ([status, count]) => (
-                  <div key={status} className="flex items-center justify-between">
-                    <TenantStatusBadge status={status} />
-                    <span className="font-medium">{count}</span>
-                  </div>
-                ),
-              )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Latest booking requests</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-2">
-          {isLoading && <Skeleton className="h-20" />}
-          {data?.leads.recent.length === 0 && (
-            <p className="text-sm text-muted-foreground">No requests yet. Share your /booking link.</p>
-          )}
-          {data?.leads.recent.map((lead) => (
-            <Link
-              key={lead._id}
-              to={`/dashboard/onboarding?lead=${lead._id}`}
-              className="flex items-center justify-between gap-4 rounded-md border p-3 hover:bg-muted/50"
-            >
-              <div className="min-w-0">
-                <p className="truncate font-medium">{lead.name}</p>
-                <p className="truncate text-sm text-muted-foreground">{lead.portfolioName}</p>
-              </div>
-              <div className="flex shrink-0 items-center gap-3">
-                <StageBadge stage={lead.stage} />
-                <span className="hidden text-xs text-muted-foreground sm:inline">
-                  {formatRelative(lead.createdAt)}
-                </span>
-              </div>
-            </Link>
-          ))}
-        </CardContent>
-      </Card>
+          </PanelList>
+        )}
+      </Panel>
     </div>
   );
 };

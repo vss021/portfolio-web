@@ -15,7 +15,6 @@ import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states
 import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { toFormData } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 
 import {
@@ -25,7 +24,17 @@ import {
   useToolsQuery,
   useUpdateToolMutation,
 } from "../api";
-import { PublishSwitch, RowActions } from "../components/content-controls";
+import {
+  ContentTile,
+  PublishOnCreateField,
+  PublishSwitch,
+  RowActions,
+  TileMedia,
+} from "../components/content-controls";
+import { SortableArea, SortableBlock, TruncatedNotice } from "../components/reorder";
+import { ReadOnlyNote } from "../components/workspace-access";
+import { useReorder } from "../hooks/use-reorder";
+import { useWorkspaceAccess } from "../hooks/use-workspace-access";
 
 const schema = z.object({ name: z.string().trim().min(1, "Name the tool.").max(100) });
 type Values = z.infer<typeof schema>;
@@ -34,18 +43,22 @@ const ToolDialog = ({
   tool,
   open,
   editOnOpen = false,
+  readOnly = false,
   onClose,
 }: {
   tool?: Tool;
   open: boolean;
   /** Opened from the row's "Edit" action: start unlocked instead of read-only. */
   editOnOpen?: boolean;
+  /** Workspace is read-only: details only, no Edit. */
+  readOnly?: boolean;
   onClose: () => void;
 }) => {
   const [create, createState] = useCreateToolMutation();
   const [update, updateState] = useUpdateToolMutation();
   const [icon, setIcon] = useState<File | null>(null);
   const [iconError, setIconError] = useState<string>();
+  const [publish, setPublish] = useState(true);
   const {
     register,
     handleSubmit,
@@ -57,6 +70,7 @@ const ToolDialog = ({
     reset({ name: tool?.name ?? "" });
     setIcon(null);
     setIconError(undefined);
+    setPublish(true);
   }, [tool, reset]);
   const dirty = isDirty || !!icon;
   // Existing tools open read-only ("Edit" unlocks them); a new tool is a create form.
@@ -83,7 +97,7 @@ const ToolDialog = ({
     }
     try {
       const body = icon
-        ? toFormData({ ...values, ...(!tool && { status: "published" }) }, { svg: icon })
+        ? toFormData({ ...values, ...(!tool && { status: publish ? "published" : "draft" }) }, { svg: icon })
         : values;
       if (tool) await update({ id: tool._id, body }).unwrap();
       else await create(body).unwrap();
@@ -102,16 +116,18 @@ const ToolDialog = ({
         onBack={() => mode.guard(onClose)}
         title={!tool ? "Add tool" : mode.editing ? "Edit tool" : "Tool details"}
         footer={
-          <EditActions
-            editing={mode.editing}
-            dirty={dirty}
-            saving={createState.isLoading || updateState.isLoading}
-            onEdit={mode.edit}
-            onCancel={mode.cancel}
-            saveLabel={tool ? "Save changes" : "Add tool"}
-            form={formId}
-            alwaysShowSave={!tool}
-          />
+          readOnly ? undefined : (
+            <EditActions
+              editing={mode.editing}
+              dirty={dirty}
+              saving={createState.isLoading || updateState.isLoading}
+              onEdit={mode.edit}
+              onCancel={mode.cancel}
+              saveLabel={tool ? "Save changes" : "Add tool"}
+              form={formId}
+              alwaysShowSave={!tool}
+            />
+          )
         }
       >
         <form id={formId} onSubmit={(e) => void onSubmit(e)} noValidate>
@@ -132,6 +148,7 @@ const ToolDialog = ({
               hint="SVG or PNG, up to 1 MB."
               readOnly={!mode.editing}
             />
+            {!tool && <PublishOnCreateField checked={publish} onChange={setPublish} />}
           </EditableFieldset>
         </form>
       </DetailPanel>
@@ -144,6 +161,8 @@ export const ToolsPage = () => {
   const { data, isLoading, error, refetch } = useToolsQuery({ sort: "sortOrder" });
   const [update] = useUpdateToolMutation();
   const [remove] = useDeleteToolMutation();
+  const { writable, reason } = useWorkspaceAccess();
+  const reorder = useReorder("software-applications", data?.items);
   const [editing, setEditing] = useState<Tool | undefined>();
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -153,51 +172,78 @@ export const ToolsPage = () => {
     setEditOnOpen(edit);
     setDialogOpen(true);
   };
+  const labelOf = (id: string) => reorder.items.find((t) => t._id === id)?.name ?? "item";
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title="Tools & technologies"
-        description="Software you use day to day."
+        description="Software you use day to day. Drag to set the order visitors see."
         actions={
-          <Button onClick={() => open()}>
+          <Button onClick={() => open()} disabled={!writable} title={reason}>
             <Plus /> Add tool
           </Button>
         }
       />
+      <ReadOnlyNote />
+      {data && <TruncatedNotice shown={data.items.length} total={data.meta.total} />}
       {isLoading ? (
         <LoadingState />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : !data?.items.length ? (
-        <EmptyState title="No tools yet" description="Show the software you build with." />
+        <EmptyState
+          title="No tools yet"
+          description="Show the software you build with: editors, databases, cloud services."
+          action={
+            writable && (
+              <Button onClick={() => open()}>
+                <Plus /> Add tool
+              </Button>
+            )
+          }
+        />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {data.items.map((tool) => (
-            <Card key={tool._id} className="flex flex-col gap-4 p-4">
-              <div className="flex items-center gap-3">
-                <img src={tool.svg.url} alt="" className="h-10 w-10 shrink-0 object-contain" />
-                <p className="min-w-0 flex-1 truncate font-medium">{tool.name}</p>
-                <RowActions
-                  name={tool.name}
-                  onView={() => open(tool)}
-                  onEdit={() => open(tool, true)}
-                  onDelete={() => remove(tool._id).unwrap()}
-                />
-              </div>
-              <PublishSwitch
-                label={tool.name}
-                status={tool.status}
-                onChange={(status) => update({ id: tool._id, body: { status } }).unwrap()}
-              />
-            </Card>
-          ))}
-        </div>
+        <SortableArea enabled={writable} labelOf={labelOf} onMove={(a, o) => void reorder.moveTo(a, o)}>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {reorder.items.map((tool) => (
+              <SortableBlock key={tool._id} id={tool._id} label={tool.name} mode={writable ? "on" : "hidden"}>
+                {(handle) => (
+                  <ContentTile
+                    handle={handle}
+                    media={<TileMedia src={tool.svg.url} />}
+                    title={tool.name}
+                    onOpen={() => open(tool)}
+                    actions={
+                      <RowActions
+                        name={tool.name}
+                        readOnly={!writable}
+                        move={reorder.moveActions(tool._id)}
+                        onView={() => open(tool)}
+                        onEdit={() => open(tool, true)}
+                        onDelete={() => remove(tool._id).unwrap()}
+                      />
+                    }
+                    footer={
+                      <PublishSwitch
+                        label={tool.name}
+                        status={tool.status}
+                        disabled={!writable}
+                        onChange={(status) => update({ id: tool._id, body: { status } }).unwrap()}
+                      />
+                    }
+                  />
+                )}
+              </SortableBlock>
+            ))}
+          </div>
+        </SortableArea>
       )}
       <ToolDialog
         tool={editing}
         open={dialogOpen}
         editOnOpen={editOnOpen}
+        readOnly={!writable}
         onClose={() => setDialogOpen(false)}
       />
     </div>

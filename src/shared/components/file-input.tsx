@@ -75,13 +75,18 @@ export const FileInput = ({
     );
   }
 
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+
   return (
     <div className="grid gap-1.5">
-      <span className="text-sm font-medium">{label}</span>
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
       <label
         htmlFor={id}
         className={cn(
-          "flex cursor-pointer items-center gap-4 rounded-md border border-dashed p-3 transition-colors hover:bg-muted/50",
+          "flex cursor-pointer items-center gap-4 rounded-md border border-dashed p-3 transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 ring-offset-background hover:bg-muted/50",
           error && "border-destructive",
         )}
       >
@@ -103,15 +108,20 @@ export const FileInput = ({
           type="file"
           accept={accept}
           className="sr-only"
+          aria-describedby={[hintId, errorId].filter(Boolean).join(" ") || undefined}
+          aria-invalid={error ? true : undefined}
           onChange={(e) => onChange(e.target.files?.[0] ?? null)}
         />
       </label>
-      {error ? (
-        <p role="alert" className="text-xs text-destructive">
+      {hint && (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} role="alert" className="text-xs text-destructive">
           {error}
         </p>
-      ) : (
-        hint && <p className="text-xs text-muted-foreground">{hint}</p>
       )}
     </div>
   );

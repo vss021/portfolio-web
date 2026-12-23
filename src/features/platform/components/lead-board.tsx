@@ -13,6 +13,7 @@ import {
 import { ArrowRight, CalendarClock, Copy, GripVertical } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { ErrorState } from "@/shared/components/states";
 import { useMediaQuery } from "@/shared/hooks/use-media-query";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
@@ -26,6 +27,9 @@ import { allowedTargets, BOARD_STAGES, type LeadStage, STAGES } from "../lifecyc
 interface LeadBoardProps {
   columns: BoardColumn[] | undefined;
   loading: boolean;
+  /** A failed load must not look like an empty pipeline. */
+  error?: unknown;
+  onRetry?: () => void;
   onOpen: (lead: Lead) => void;
   /** A card was dropped on a column it is allowed to move to. */
   onMove: (lead: Lead, to: LeadStage) => void;
@@ -57,7 +61,7 @@ const LeadCardBody = ({ lead, draggable = true }: { lead: Lead; draggable?: bool
           <Copy className="h-3 w-3" /> Duplicate?
         </Badge>
       )}
-      <span className="ml-auto text-[11px] text-muted-foreground">{formatRelative(lead.updatedAt)}</span>
+      <span className="ml-auto text-xs text-muted-foreground">{formatRelative(lead.updatedAt)}</span>
     </div>
   </>
 );
@@ -179,7 +183,7 @@ const DragBoard = ({
   onOpen,
   onMove,
   onShowAll,
-}: Omit<LeadBoardProps, "loading" | "columns"> & { columns: BoardColumn[] }) => {
+}: Omit<LeadBoardProps, "loading" | "columns" | "error" | "onRetry"> & { columns: BoardColumn[] }) => {
   const [dragging, setDragging] = useState<Lead>();
   const sensors = useSensors(
     // A small distance threshold keeps plain clicks working (open the drawer).
@@ -240,16 +244,15 @@ const StageSwitcherBoard = ({
   return (
     <div className="grid gap-3">
       <div
-        role="tablist"
+        role="group"
         aria-label="Pipeline stage"
-        className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1"
+        className="scrollbar-none -mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1"
       >
         {columns.map((c) => (
           <button
             key={c.stage}
             type="button"
-            role="tab"
-            aria-selected={c.stage === active}
+            aria-pressed={c.stage === active}
             onClick={() => setActive(c.stage)}
             className={cn(
               "flex shrink-0 snap-start items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors",
@@ -258,7 +261,7 @@ const StageSwitcherBoard = ({
                 : "text-muted-foreground",
             )}
           >
-            <span className={cn("h-2 w-2 rounded-full", STAGES[c.stage].accent)} />
+            <span aria-hidden className={cn("h-2 w-2 rounded-full", STAGES[c.stage].accent)} />
             {STAGES[c.stage].label}
             <span className="text-xs text-muted-foreground">{c.total}</span>
           </button>
@@ -285,7 +288,15 @@ const StageSwitcherBoard = ({
  * Approved → Completed). Paused and closed leads are kept out of the board and
  * linked to the table view.
  */
-export const LeadBoard = ({ columns, loading, onOpen, onMove, onShowAll }: LeadBoardProps) => {
+export const LeadBoard = ({
+  columns,
+  loading,
+  error,
+  onRetry,
+  onOpen,
+  onMove,
+  onShowAll,
+}: LeadBoardProps) => {
   const isTabletUp = useMediaQuery("(min-width: 768px)");
 
   const pipeline = useMemo(
@@ -307,6 +318,8 @@ export const LeadBoard = ({ columns, loading, onOpen, onMove, onShowAll }: LeadB
       </div>
     );
   }
+
+  if (error) return <ErrorState error={error} {...(onRetry && { onRetry })} />;
 
   return (
     <div className="grid gap-4">

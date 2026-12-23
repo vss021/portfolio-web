@@ -1,5 +1,5 @@
-import { ChevronDown, History, StickyNote } from "lucide-react";
-import type { ReactNode } from "react";
+import { CalendarClock, ChevronDown, History, StickyNote } from "lucide-react";
+import { type ReactNode, useState } from "react";
 
 import { DetailPanel } from "@/shared/components/detail-panel";
 import { ErrorState, LoadingState } from "@/shared/components/states";
@@ -16,8 +16,9 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 
 import { type Lead, useLeadQuery } from "../api";
-import { allowedTargets, DEMO_STATUS_LABEL, isResume, type LeadStage, STAGES } from "../lifecycle";
+import { allowedTargets, DEMO_STATUS_LABEL, isResume, type LeadStage, PAUSED, STAGES } from "../lifecycle";
 import { StageBadge } from "./badges";
+import { type DemoAction, DemoDialog } from "./demo-dialog";
 import { InvitationStatus } from "./invitation-status";
 import { ActivityTab, NotesTab } from "./lead-timeline";
 
@@ -35,7 +36,7 @@ const Detail = ({ label, children }: { label: string; children: ReactNode }) => 
 );
 
 const Count = ({ n }: { n: number }) => (
-  <span className="ml-1 rounded-full bg-muted px-1.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
+  <span className="ml-1 rounded-full bg-muted px-1.5 text-xs font-semibold tabular-nums text-muted-foreground">
     {n}
   </span>
 );
@@ -44,6 +45,13 @@ const Count = ({ n }: { n: number }) => (
 export const LeadDrawer = ({ leadId, onClose, onMove }: LeadDrawerProps) => {
   const { data: lead, isLoading, error, refetch } = useLeadQuery(leadId ?? "", { skip: !leadId });
   const targets = lead ? allowedTargets(lead) : [];
+  const [demoAction, setDemoAction] = useState<DemoAction>();
+  // The demo can be managed while the lead is in Demo (before approval).
+  const canManageDemo = lead?.stage === "demo";
+  // A reason belongs to the stage it was given for: a paused or closed lead.
+  const showReason =
+    lead?.closedReason &&
+    (PAUSED.includes(lead.stage) || lead.stage === "rejected" || lead.stage === "cancelled");
 
   return (
     <DetailPanel
@@ -108,7 +116,38 @@ export const LeadDrawer = ({ leadId, onClose, onMove }: LeadDrawerProps) => {
 
           {(lead.demo?.scheduledAt ?? lead.demo?.status) && (
             <section className="grid gap-2">
-              <h3 className="text-sm font-semibold">Demo</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">Demo</h3>
+                {canManageDemo && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" size="sm">
+                        <CalendarClock /> Manage demo <ChevronDown />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setDemoAction("schedule")}>
+                        Reschedule or change link
+                      </DropdownMenuItem>
+                      {lead.demo?.status !== "completed" && (
+                        <DropdownMenuItem onSelect={() => setDemoAction("completed")}>
+                          Mark completed
+                        </DropdownMenuItem>
+                      )}
+                      {lead.demo?.status !== "no_show" && (
+                        <DropdownMenuItem onSelect={() => setDemoAction("no_show")}>
+                          Mark no-show
+                        </DropdownMenuItem>
+                      )}
+                      {lead.demo?.status !== "cancelled" && (
+                        <DropdownMenuItem onSelect={() => setDemoAction("cancelled")}>
+                          Cancel demo
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
               <Detail label="Status">{lead.demo?.status && DEMO_STATUS_LABEL[lead.demo.status]}</Detail>
               <Detail label="When">{lead.demo?.scheduledAt && formatDateTime(lead.demo.scheduledAt)}</Detail>
               <Detail label="Meeting">
@@ -122,7 +161,7 @@ export const LeadDrawer = ({ leadId, onClose, onMove }: LeadDrawerProps) => {
             </section>
           )}
 
-          {lead.closedReason && (
+          {showReason && (
             <section className="rounded-md border bg-muted/40 p-3 text-sm">
               <span className="font-medium">Reason: </span>
               {lead.closedReason}
@@ -130,7 +169,7 @@ export const LeadDrawer = ({ leadId, onClose, onMove }: LeadDrawerProps) => {
           )}
 
           {lead.tenantId && (
-            <section className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
+            <section className="rounded-md border border-success/40 bg-success-subtle p-3 text-sm">
               The client accepted the invitation{" "}
               {formatRelative(lead.invitation?.acceptedAt ?? lead.provisionedAt)} and their workspace was
               created. Manage it on the Tenants page.
@@ -157,6 +196,14 @@ export const LeadDrawer = ({ leadId, onClose, onMove }: LeadDrawerProps) => {
             </TabsContent>
           </Tabs>
         </div>
+      )}
+      {lead && demoAction && (
+        <DemoDialog
+          key={`${lead._id}-${demoAction}`}
+          lead={lead}
+          action={demoAction}
+          onClose={() => setDemoAction(undefined)}
+        />
       )}
     </DetailPanel>
   );

@@ -25,8 +25,8 @@ export interface InvitationView {
 export interface AcceptedInvitation {
   email: string;
   workspaceName: string;
-  /** Whether the sign-in email (temporary password + login link) went out. */
-  emailed: boolean;
+  /** Whether the welcome email (sign-in link; no password) went out. Sign-in works either way. */
+  emailed?: boolean;
 }
 
 /** /public/demo-requests and /public/invitations are key-less and cookie-less (CORS: any origin). */
@@ -39,8 +39,14 @@ export const bookingApi = baseApi.injectEndpoints({
       query: (token) => ({ url: `/public/invitations/${token}`, credentials: "omit" }),
       transformResponse: unwrap<InvitationView>,
     }),
-    acceptInvitation: build.mutation<AcceptedInvitation, string>({
-      query: (token) => ({ url: `/public/invitations/${token}/accept`, method: "POST", credentials: "omit" }),
+    /** The client chooses their own password here; no temporary password is ever emailed. */
+    acceptInvitation: build.mutation<AcceptedInvitation, { token: string; password: string }>({
+      query: ({ token, password }) => ({
+        url: `/public/invitations/${token}/accept`,
+        method: "POST",
+        body: { password },
+        credentials: "omit",
+      }),
       transformResponse: unwrap<AcceptedInvitation>,
     }),
   }),

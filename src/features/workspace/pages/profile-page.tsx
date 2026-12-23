@@ -19,6 +19,8 @@ import { Switch } from "@/shared/ui/misc";
 import { Textarea } from "@/shared/ui/textarea";
 
 import { type Profile, useProfileQuery, useUpdateProfileMutation } from "../api";
+import { ReadOnlyNote } from "../components/workspace-access";
+import { useWorkspaceAccess } from "../hooks/use-workspace-access";
 
 const url = z.union([z.literal(""), z.url({ protocol: /^https?$/, error: "Enter a full http(s) URL." })]);
 
@@ -35,6 +37,8 @@ const schema = z.object({
   twitterURL: url,
   instagramURL: url,
   facebookURL: url,
+  seoTitle: z.string().trim().max(70, "Up to 70 characters."),
+  seoDescription: z.string().trim().max(160, "Up to 160 characters."),
 });
 type Values = z.infer<typeof schema>;
 
@@ -60,6 +64,8 @@ const toValues = (p: Profile): Values => ({
   twitterURL: p.twitterURL ?? "",
   instagramURL: p.instagramURL ?? "",
   facebookURL: p.facebookURL ?? "",
+  seoTitle: p.seo?.title ?? "",
+  seoDescription: p.seo?.description ?? "",
 });
 
 const LINKS = [
@@ -72,6 +78,7 @@ const LINKS = [
 ] as const;
 
 export const ProfilePage = () => {
+  const { writable } = useWorkspaceAccess();
   const { data: profile, isLoading, error, refetch } = useProfileQuery();
   const [save, { isLoading: saving }] = useUpdateProfileMutation();
   const [avatar, setAvatar] = useState<File | null>(null);
@@ -82,6 +89,7 @@ export const ProfilePage = () => {
     handleSubmit,
     control,
     reset,
+    watch,
     formState: { errors, isDirty },
   } = useForm<Values>({ resolver: zodResolver(schema) });
 
@@ -123,16 +131,19 @@ export const ProfilePage = () => {
         title="Profile"
         description="Who you are on your public portfolio."
         actions={
-          <EditActions
-            editing={mode.editing}
-            dirty={dirty}
-            saving={saving}
-            onEdit={mode.edit}
-            onCancel={mode.cancel}
-            editLabel="Edit profile"
-          />
+          writable && (
+            <EditActions
+              editing={mode.editing}
+              dirty={dirty}
+              saving={saving}
+              onEdit={mode.edit}
+              onCancel={mode.cancel}
+              editLabel="Edit profile"
+            />
+          )
         }
       />
+      <ReadOnlyNote />
 
       <EditableFieldset editing={mode.editing} className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <Card>
@@ -182,7 +193,7 @@ export const ProfilePage = () => {
               value={avatar}
               onChange={setAvatar}
               readOnly={!mode.editing}
-              hint="Square image, up to 3 MB."
+              hint="Square image (PNG, JPG, WebP), up to 10 MB."
             />
             <FileInput
               label="Resume"
@@ -195,7 +206,7 @@ export const ProfilePage = () => {
               hint={
                 profile.resume?.url
                   ? "A resume is uploaded. Pick a file to replace it."
-                  : "PDF or DOC, up to 5 MB."
+                  : "PDF or Word document, up to 10 MB."
               }
             />
           </CardContent>
@@ -212,6 +223,34 @@ export const ProfilePage = () => {
                 <Input type="url" placeholder="https://" {...field(name)} />
               </FormField>
             ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Search and sharing</CardTitle>
+            <CardDescription>
+              How your site appears in search results and link previews. Empty fields fall back to your name
+              and titles.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            <FormField
+              label="Page title"
+              htmlFor="seoTitle"
+              error={errors.seoTitle?.message}
+              hint={`${watch("seoTitle")?.length ?? 0}/70 · e.g. “Asha Rao, product designer”`}
+            >
+              <Input maxLength={70} {...field("seoTitle")} />
+            </FormField>
+            <FormField
+              label="Description"
+              htmlFor="seoDescription"
+              error={errors.seoDescription?.message}
+              hint={`${watch("seoDescription")?.length ?? 0}/160 · One or two sentences about your work.`}
+            >
+              <Textarea rows={3} maxLength={160} {...field("seoDescription")} />
+            </FormField>
           </CardContent>
         </Card>
 

@@ -33,6 +33,7 @@ interface StageDialogProps {
  * lead. Used by the kanban drop, the table and the lead drawer.
  */
 export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
+  const leadId = lead?._id;
   const [changeStage, { isLoading }] = useChangeLeadStageMutation();
   const [note, setNote] = useState("");
   const [reason, setReason] = useState("");
@@ -41,6 +42,8 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
   const [outcome, setOutcome] = useState("");
   const [error, setError] = useState<string>();
 
+  // Reset per lead + target, not per object reference: a background refetch of the
+  // same lead must not wipe what the admin is typing.
   useEffect(() => {
     if (lead && to) {
       setNote("");
@@ -52,7 +55,8 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
       setOutcome(lead.demo?.outcome ?? "");
       setError(undefined);
     }
-  }, [lead, to]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leadId, to]);
 
   if (!lead || !to) return null;
   const resume = isResume(lead, to);
@@ -170,7 +174,7 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
             </p>
           )}
           {error && (
-            <p role="alert" className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">
+            <p role="alert" className="rounded-md bg-danger-subtle p-2 text-sm text-danger">
               {error}
             </p>
           )}

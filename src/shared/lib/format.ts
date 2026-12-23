@@ -86,3 +86,6 @@ export const supportedTimeZones = (): string[] => {
     return [userTimezone()];
   }
 };
+
+/** "1 project" / "12 projects". */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

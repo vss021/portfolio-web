@@ -15,7 +15,6 @@ import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states
 import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { toFormData } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
 
@@ -26,7 +25,17 @@ import {
   useDeleteCodingPlatformMutation,
   useUpdateCodingPlatformMutation,
 } from "../api";
-import { PublishSwitch, RowActions } from "../components/content-controls";
+import {
+  ContentTile,
+  PublishOnCreateField,
+  PublishSwitch,
+  RowActions,
+  TileMedia,
+} from "../components/content-controls";
+import { SortableArea, SortableBlock, TruncatedNotice } from "../components/reorder";
+import { ReadOnlyNote } from "../components/workspace-access";
+import { useReorder } from "../hooks/use-reorder";
+import { useWorkspaceAccess } from "../hooks/use-workspace-access";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name the platform.").max(100),
@@ -47,18 +56,22 @@ const PlatformDialog = ({
   platform,
   open,
   editOnOpen = false,
+  readOnly = false,
   onClose,
 }: {
   platform?: CodingPlatform;
   open: boolean;
   /** Opened from the row's "Edit" action: start unlocked instead of read-only. */
   editOnOpen?: boolean;
+  /** Workspace is read-only: details only, no Edit. */
+  readOnly?: boolean;
   onClose: () => void;
 }) => {
   const [create, createState] = useCreateCodingPlatformMutation();
   const [update, updateState] = useUpdateCodingPlatformMutation();
   const [icon, setIcon] = useState<File | null>(null);
   const [iconError, setIconError] = useState<string>();
+  const [publish, setPublish] = useState(true);
   const {
     register,
     handleSubmit,
@@ -70,6 +83,7 @@ const PlatformDialog = ({
     reset(toValues(platform));
     setIcon(null);
     setIconError(undefined);
+    setPublish(true);
   }, [platform, reset]);
   const dirty = isDirty || !!icon;
   // Existing platforms open read-only ("Edit" unlocks them); a new one is a create form.
@@ -96,7 +110,7 @@ const PlatformDialog = ({
     }
     try {
       const body = icon
-        ? toFormData({ ...values, ...(!platform && { status: "published" }) }, { icon })
+        ? toFormData({ ...values, ...(!platform && { status: publish ? "published" : "draft" }) }, { icon })
         : values;
       if (platform) await update({ id: platform._id, body }).unwrap();
       else await create(body).unwrap();
@@ -115,16 +129,18 @@ const PlatformDialog = ({
         onBack={() => mode.guard(onClose)}
         title={!platform ? "Add platform" : mode.editing ? "Edit platform" : "Platform details"}
         footer={
-          <EditActions
-            editing={mode.editing}
-            dirty={dirty}
-            saving={createState.isLoading || updateState.isLoading}
-            onEdit={mode.edit}
-            onCancel={mode.cancel}
-            saveLabel={platform ? "Save changes" : "Add platform"}
-            form={formId}
-            alwaysShowSave={!platform}
-          />
+          readOnly ? undefined : (
+            <EditActions
+              editing={mode.editing}
+              dirty={dirty}
+              saving={createState.isLoading || updateState.isLoading}
+              onEdit={mode.edit}
+              onCancel={mode.cancel}
+              saveLabel={platform ? "Save changes" : "Add platform"}
+              form={formId}
+              alwaysShowSave={!platform}
+            />
+          )
         }
       >
         <form id={formId} onSubmit={(e) => void onSubmit(e)} noValidate>
@@ -164,6 +180,7 @@ const PlatformDialog = ({
               hint="Square logo, SVG or PNG, up to 2 MB."
               readOnly={!mode.editing}
             />
+            {!platform && <PublishOnCreateField checked={publish} onChange={setPublish} />}
           </EditableFieldset>
         </form>
       </DetailPanel>
@@ -176,6 +193,8 @@ export const CodingPlatformsPage = () => {
   const { data, isLoading, error, refetch } = useCodingPlatformsQuery({ sort: "sortOrder" });
   const [update] = useUpdateCodingPlatformMutation();
   const [remove] = useDeleteCodingPlatformMutation();
+  const { writable, reason } = useWorkspaceAccess();
+  const reorder = useReorder("coding-platforms", data?.items);
   const [editing, setEditing] = useState<CodingPlatform | undefined>();
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -185,69 +204,102 @@ export const CodingPlatformsPage = () => {
     setEditOnOpen(edit);
     setDialogOpen(true);
   };
+  const labelOf = (id: string) => reorder.items.find((p) => p._id === id)?.name ?? "item";
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title="Coding platforms"
-        description="Practice and competitive-programming profiles shown on your portfolio."
+        description="Practice and competitive-programming profiles shown on your portfolio. Drag to set their order."
         actions={
-          <Button onClick={() => open()}>
+          <Button onClick={() => open()} disabled={!writable} title={reason}>
             <Plus /> Add platform
           </Button>
         }
       />
+      <ReadOnlyNote />
+      {data && <TruncatedNotice shown={data.items.length} total={data.meta.total} />}
       {isLoading ? (
         <LoadingState />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : !data?.items.length ? (
-        <EmptyState title="No platforms yet" description="Add LeetCode, GeeksforGeeks, CodeChef and more." />
+        <EmptyState
+          title="No platforms yet"
+          description="Add LeetCode, GeeksforGeeks, CodeChef and more."
+          action={
+            writable && (
+              <Button onClick={() => open()}>
+                <Plus /> Add platform
+              </Button>
+            )
+          }
+        />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {data.items.map((platform) => (
-            <Card key={platform._id} className="flex flex-col gap-4 p-4">
-              <div className="flex items-center gap-3">
-                <img
-                  src={platform.icon.url}
-                  alt=""
-                  className="h-10 w-10 shrink-0 rounded-full border object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{platform.name}</p>
-                  {platform.highlight && (
-                    <p className="truncate text-xs text-primary">{platform.highlight}</p>
-                  )}
-                </div>
-                <RowActions
-                  name={platform.name}
-                  onView={() => open(platform)}
-                  onEdit={() => open(platform, true)}
-                  onDelete={() => remove(platform._id).unwrap()}
-                />
-              </div>
-              <a
-                href={platform.profileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 truncate text-xs text-muted-foreground hover:text-foreground"
-              >
-                <ExternalLink className="h-3 w-3 shrink-0" />
-                <span className="truncate">{platform.profileUrl}</span>
-              </a>
-              <PublishSwitch
+        <SortableArea enabled={writable} labelOf={labelOf} onMove={(a, o) => void reorder.moveTo(a, o)}>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {reorder.items.map((platform) => (
+              <SortableBlock
+                key={platform._id}
+                id={platform._id}
                 label={platform.name}
-                status={platform.status}
-                onChange={(status) => update({ id: platform._id, body: { status } }).unwrap()}
-              />
-            </Card>
-          ))}
-        </div>
+                mode={writable ? "on" : "hidden"}
+              >
+                {(handle) => (
+                  <ContentTile
+                    handle={handle}
+                    media={<TileMedia src={platform.icon.url} round />}
+                    title={platform.name}
+                    onOpen={() => open(platform)}
+                    meta={
+                      <>
+                        {platform.highlight && (
+                          <p className="truncate text-sm text-muted-foreground">{platform.highlight}</p>
+                        )}
+                        <a
+                          href={platform.profileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 inline-flex max-w-full items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                        >
+                          <span className="truncate">
+                            {platform.profileUrl.replace(/^https?:\/\/(www\.)?/, "")}
+                          </span>
+                          <ExternalLink aria-hidden className="h-3 w-3 shrink-0" />
+                          <span className="sr-only">(opens in a new tab)</span>
+                        </a>
+                      </>
+                    }
+                    actions={
+                      <RowActions
+                        name={platform.name}
+                        readOnly={!writable}
+                        move={reorder.moveActions(platform._id)}
+                        onView={() => open(platform)}
+                        onEdit={() => open(platform, true)}
+                        onDelete={() => remove(platform._id).unwrap()}
+                      />
+                    }
+                    footer={
+                      <PublishSwitch
+                        label={platform.name}
+                        status={platform.status}
+                        disabled={!writable}
+                        onChange={(status) => update({ id: platform._id, body: { status } }).unwrap()}
+                      />
+                    }
+                  />
+                )}
+              </SortableBlock>
+            ))}
+          </div>
+        </SortableArea>
       )}
       <PlatformDialog
         platform={editing}
         open={dialogOpen}
         editOnOpen={editOnOpen}
+        readOnly={!writable}
         onClose={() => setDialogOpen(false)}
       />
     </div>

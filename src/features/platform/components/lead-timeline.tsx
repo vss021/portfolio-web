@@ -140,17 +140,17 @@ const EmptyList = ({ icon, title, hint }: { icon: ReactNode; title: string; hint
 /* ---------------------------------------------------------------- activity */
 
 const ACTIVITY: Record<LeadActivity["type"], { label: string; icon: ReactNode; tone: string }> = {
-  created: { label: "Request submitted", icon: <Inbox />, tone: "bg-slate-500/15 text-slate-500" },
-  note: { label: "Note", icon: <StickyNote />, tone: "bg-amber-500/15 text-amber-500" },
-  call: { label: "Call", icon: <PhoneCall />, tone: "bg-emerald-500/15 text-emerald-500" },
-  email: { label: "Email", icon: <Mail />, tone: "bg-sky-500/15 text-sky-500" },
-  meeting: { label: "Meeting", icon: <Video />, tone: "bg-violet-500/15 text-violet-500" },
+  created: { label: "Request submitted", icon: <Inbox />, tone: "bg-muted text-muted-foreground" },
+  note: { label: "Note", icon: <StickyNote />, tone: "bg-warning-subtle text-warning" },
+  call: { label: "Call", icon: <PhoneCall />, tone: "bg-success-subtle text-success" },
+  email: { label: "Email", icon: <Mail />, tone: "bg-info-subtle text-info" },
+  meeting: { label: "Meeting", icon: <Video />, tone: "bg-progress-subtle text-progress" },
   stage_change: { label: "Stage changed", icon: <ArrowRight />, tone: "bg-primary/15 text-primary" },
-  demo_updated: { label: "Demo updated", icon: <CalendarClock />, tone: "bg-amber-500/15 text-amber-500" },
+  demo_updated: { label: "Demo updated", icon: <CalendarClock />, tone: "bg-warning-subtle text-warning" },
   provisioned: {
     label: "Workspace provisioned",
     icon: <Rocket />,
-    tone: "bg-emerald-500/15 text-emerald-500",
+    tone: "bg-success-subtle text-success",
   },
 };
 
@@ -300,7 +300,7 @@ const NoteCard = ({ leadId, note }: { leadId: string; note: LeadNote }) => {
               </span>
             )}
             {note.pinned && (
-              <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
+              <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-xs">
                 <Pin className="h-3 w-3" /> Pinned
               </Badge>
             )}

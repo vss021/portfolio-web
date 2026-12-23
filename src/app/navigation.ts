@@ -4,10 +4,13 @@ import {
   Clock,
   Code2,
   Gauge,
+  History,
   KanbanSquare,
+  KeyRound,
   LayoutDashboard,
   type LucideIcon,
   Mail,
+  ScrollText,
   SlidersHorizontal,
   Sparkles,
   UserCog,
@@ -26,6 +29,8 @@ export interface NavItem {
   /** Shown only if the session has this permission (the API enforces it too). */
   permission?: Permission;
   end?: boolean;
+  /** Live count shown beside the label (e.g. unread messages). */
+  count?: "unreadMessages" | "newRequests";
 }
 
 export interface NavSection {
@@ -50,12 +55,19 @@ export const NAVIGATION: NavSection[] = [
         label: "Onboarding",
         icon: KanbanSquare,
         permission: PERMISSIONS.LEADS_READ,
+        count: "newRequests",
       },
       {
         to: "/dashboard/tenants",
         label: "Tenants",
         icon: Building2,
         permission: PERMISSIONS.TENANTS_READ_ANY,
+      },
+      {
+        to: "/dashboard/audit",
+        label: "Audit log",
+        icon: ScrollText,
+        permission: PERMISSIONS.AUDIT_READ_PLATFORM,
       },
     ],
   },
@@ -85,7 +97,25 @@ export const NAVIGATION: NavSection[] = [
         icon: Code2,
         permission: PERMISSIONS.PORTFOLIO_READ,
       },
-      { to: "/dashboard/messages", label: "Messages", icon: Mail, permission: PERMISSIONS.MESSAGES_READ },
+      {
+        to: "/dashboard/messages",
+        label: "Messages",
+        icon: Mail,
+        permission: PERMISSIONS.MESSAGES_READ,
+        count: "unreadMessages",
+      },
+      {
+        to: "/dashboard/site-connection",
+        label: "Site connection",
+        icon: KeyRound,
+        permission: PERMISSIONS.TENANT_KEY_MANAGE_OWN,
+      },
+      {
+        to: "/dashboard/activity",
+        label: "Activity",
+        icon: History,
+        permission: PERMISSIONS.AUDIT_READ_TENANT,
+      },
     ],
   },
   {
@@ -118,3 +148,19 @@ export const useLandingOptions = () =>
       label: section.title ? `${section.title} · ${item.label}` : item.label,
     })),
   );
+
+/** The nav entry for the current URL (longest match), for the top bar breadcrumb. */
+export const useCurrentNav = (pathname: string) => {
+  const sections = useNavigation();
+  return useMemo(() => {
+    let best: { section?: string; item: NavItem } | undefined;
+    for (const section of sections)
+      for (const item of section.items) {
+        const match = item.end
+          ? pathname === item.to || pathname === `${item.to}/`
+          : pathname === item.to || pathname.startsWith(`${item.to}/`);
+        if (match && (!best || item.to.length > best.item.to.length)) best = { section: section.title, item };
+      }
+    return best;
+  }, [sections, pathname]);
+};

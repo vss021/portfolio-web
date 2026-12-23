@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 
 import { cn } from "@/shared/lib/utils";
+import { FormFieldContext } from "@/shared/ui/form-field-context";
 import { Label } from "@/shared/ui/label";
 
 interface FormFieldProps {
@@ -13,20 +14,48 @@ interface FormFieldProps {
   children: ReactNode;
 }
 
-/** Label + control + hint/error, with the error linked for screen readers. */
-export const FormField = ({ label, htmlFor, error, hint, required, className, children }: FormFieldProps) => (
-  <div className={cn("grid content-start gap-1.5", className)}>
-    <Label htmlFor={htmlFor}>
-      {label}
-      {required && <span className="ml-0.5 text-destructive">*</span>}
-    </Label>
-    {children}
-    {error ? (
-      <p id={`${htmlFor}-error`} role="alert" className="text-xs text-destructive">
-        {error}
-      </p>
-    ) : (
-      hint && <p className="text-xs text-muted-foreground">{hint}</p>
-    )}
-  </div>
-);
+/**
+ * Label + control + hint/error. The hint stays visible next to an error (it
+ * usually states the constraint that was broken), and both are linked to the
+ * control for screen readers: Input, Textarea and SelectTrigger with
+ * `id={htmlFor}` pick up aria-describedby / aria-invalid automatically.
+ */
+export const FormField = ({ label, htmlFor, error, hint, required, className, children }: FormFieldProps) => {
+  const hintId = hint ? `${htmlFor}-hint` : undefined;
+  const errorId = error ? `${htmlFor}-error` : undefined;
+  const context = useMemo(
+    () => ({
+      id: htmlFor,
+      describedBy: [hintId, errorId].filter(Boolean).join(" ") || undefined,
+      invalid: Boolean(error),
+      required: Boolean(required),
+    }),
+    [htmlFor, hintId, errorId, error, required],
+  );
+
+  return (
+    <FormFieldContext.Provider value={context}>
+      <div className={cn("grid content-start gap-1.5", className)}>
+        <Label htmlFor={htmlFor}>
+          {label}
+          {required && (
+            <span aria-hidden className="ml-0.5 text-destructive">
+              *
+            </span>
+          )}
+        </Label>
+        {children}
+        {hint && (
+          <p id={hintId} className="text-xs text-muted-foreground">
+            {hint}
+          </p>
+        )}
+        {error && (
+          <p id={errorId} role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
+    </FormFieldContext.Provider>
+  );
+};

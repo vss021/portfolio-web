@@ -15,7 +15,9 @@ export const store = configureStore({
   middleware: (getDefault) => getDefault().concat(baseApi.middleware, publicApi.middleware),
 });
 
-// Refetch on window focus / reconnect.
+// Enables the focus/reconnect listeners. They only refetch for endpoints that opt in
+// with `refetchOnFocus` / `refetchOnReconnect`; baseApi opts in to reconnect only (cheap,
+// and it recovers pages that failed while offline). Focus refetch stays off by default.
 setupListeners(store.dispatch);
 
 export type RootState = ReturnType<typeof store.getState>;

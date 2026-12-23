@@ -6,7 +6,9 @@ import { cn } from "@/shared/lib/utils";
 interface SiteSectionProps {
   id: string;
   title: string;
-  /** One or two sentences, set beside the title on desktop and under it on phones. */
+  /** Mono eyebrow, e.g. "01 / Work". Numbered by the page, so it never skips. */
+  eyebrow?: string;
+  /** One sentence under the title. */
   intro?: ReactNode;
   /** "band": a tinted full-width background, used once (Contact) to close the page. */
   tone?: "plain" | "band";
@@ -15,26 +17,42 @@ interface SiteSectionProps {
 }
 
 /**
- * A full-width section: a heading row (title left, intro right on desktop),
- * then content that uses the whole container width. Each section lays out
- * its own content; this only provides the shared rhythm and heading style.
+ * Every section's header reads the same way: a mono eyebrow, the title, and
+ * the intro directly under it (never floated away to the right).
  * `scroll-mt` keeps anchors clear of the sticky header.
  */
-export const SiteSection = ({ id, title, intro, tone = "plain", className, children }: SiteSectionProps) => (
+export const SiteSection = ({
+  id,
+  title,
+  eyebrow,
+  intro,
+  tone = "plain",
+  className,
+  children,
+}: SiteSectionProps) => (
   <section
     id={id}
     aria-labelledby={`${id}-title`}
-    className={cn("scroll-mt-16 border-t py-16 sm:py-20 lg:py-24", tone === "band" && "bg-card", className)}
+    className={cn("scroll-mt-16 border-t py-[72px] lg:py-28", tone === "band" && "bg-card", className)}
   >
     <Container>
-      <header className="mb-10 grid gap-3 sm:mb-12 lg:grid-cols-12 lg:items-end lg:gap-8">
+      <header className="mb-12 max-w-[60ch] space-y-3">
+        {eyebrow && (
+          <p
+            aria-hidden
+            className="font-code text-[0.8125rem] uppercase tracking-[0.08em] text-muted-foreground"
+          >
+            {eyebrow}
+          </p>
+        )}
         <h2
           id={`${id}-title`}
-          className="text-[clamp(1.875rem,1.5rem+1.6vw,2.75rem)] font-semibold leading-[1.1] tracking-[-0.02em] lg:col-span-6"
+          tabIndex={-1}
+          className="text-[clamp(1.875rem,1.4rem+1.6vw,2.375rem)] font-semibold leading-[1.15] tracking-[-0.02em] focus:outline-none"
         >
           {title}
         </h2>
-        {intro && <p className="max-w-[52ch] text-muted-foreground lg:col-span-5 lg:col-start-8">{intro}</p>}
+        {intro && <p className="text-lg leading-relaxed text-muted-foreground">{intro}</p>}
       </header>
       {children}
     </Container>

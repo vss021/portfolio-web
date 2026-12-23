@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect } from "react";
 
 import type { PaginationMeta } from "@/shared/types/api";
 import { Button } from "@/shared/ui/button";
@@ -8,15 +9,25 @@ interface PaginationBarProps {
   onPageChange: (page: number) => void;
 }
 
-/** "Showing 26–50 of 132" + previous/next. */
+/**
+ * "Showing 26–50 of 132" + previous/next. If the current page no longer
+ * exists (the last item on it was deleted), it moves back to the last page
+ * instead of showing "Showing 21–20 of 20" over an empty list.
+ */
 export const PaginationBar = ({ meta, onPageChange }: PaginationBarProps) => {
-  if (!meta || meta.total === 0) return null;
+  const overshoot = meta && meta.page > 1 && meta.page > meta.totalPages ? Math.max(1, meta.totalPages) : 0;
+  useEffect(() => {
+    if (overshoot) onPageChange(overshoot);
+  }, [overshoot, onPageChange]);
+
+  // One page: nothing to page through (the list header already shows the count).
+  if (!meta || meta.total === 0 || (!meta.hasPrevPage && !meta.hasNextPage)) return null;
   const from = (meta.page - 1) * meta.limit + 1;
   const to = Math.min(meta.page * meta.limit, meta.total);
 
   return (
     <div className="flex items-center justify-between gap-4 pt-2 text-sm text-muted-foreground">
-      <span>
+      <span className="tabular-nums">
         Showing {from}–{to} of {meta.total}
       </span>
       <div className="flex gap-2">

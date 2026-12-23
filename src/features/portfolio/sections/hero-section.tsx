@@ -6,117 +6,186 @@ import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/misc";
 
 import type { PublicProfile } from "../api";
-import { personal } from "../config/personal";
+import { useFacts } from "../lib/content";
+import { initialsOf, pitchOf, roleOf } from "../lib/site-profile";
 
 /**
- * The portrait as a staff-badge style card: a 3:4 photo (the source is a
- * 451×601 portrait, so the frame is capped at 22rem to keep it sharp) with a
- * caption strip for name, role and availability attached underneath.
+ * Cloudinary uploads can be resized on delivery: a 2160px, 3 MB original
+ * becomes a sharp ~50 KB image at the size it's shown. Other hosts pass through.
  */
-const PortraitCard = ({ profile, role }: { profile: PublicProfile; role: string }) => (
-  <figure className="mx-auto w-full max-w-[18rem] overflow-hidden rounded-lg border bg-card sm:max-w-[20rem] lg:ml-auto lg:mr-0 lg:max-w-[22rem]">
-    <img
-      src={profile.avatar?.url ?? personal.fallbackPortrait}
-      alt={`Portrait of ${profile.fullName}`}
-      width={451}
-      height={601}
-      // React 18 only passes the lowercase HTML attribute through.
-      {...{ fetchpriority: "high" }}
-      className="aspect-[3/4] w-full bg-muted object-cover object-top"
-    />
-    <figcaption className="flex items-center justify-between gap-3 border-t border-l-[3px] border-l-primary px-4 py-3">
-      <span className="min-w-0">
-        <span translate="no" className="block truncate font-semibold">
-          {profile.fullName}
-        </span>
-        <span className="block text-sm text-muted-foreground">
-          {role}, {personal.location}
-        </span>
-      </span>
-      {personal.openToWork && (
-        <span className="shrink-0 rounded-md border px-2 py-1 text-xs font-medium text-primary">
-          Open to work
-        </span>
+const sized = (url: string, px: number) =>
+  url.includes("res.cloudinary.com") && url.includes("/upload/")
+    ? url.replace("/upload/", `/upload/c_fill,g_face,w_${px},h_${px},f_auto,q_auto/`)
+    : url;
+
+/**
+ * A round portrait. Square crop, centred on the face, then clipped to a
+ * circle: a round cut-out upload lines up exactly, and an ordinary
+ * rectangular photo is cropped the same way. Initials when there's no photo.
+ */
+const Portrait = ({ profile }: { profile: PublicProfile }) => {
+  const url = profile.avatar?.url;
+  return (
+    <div className="aspect-square w-full rounded-full bg-muted p-1 ring-1 ring-border">
+      {url ? (
+        <img
+          src={sized(url, 320)}
+          srcSet={`${sized(url, 320)} 320w, ${sized(url, 640)} 640w`}
+          sizes="(min-width: 1024px) 280px, (min-width: 640px) 144px, 104px"
+          alt={`Portrait of ${profile.fullName}`}
+          width={320}
+          height={320}
+          // React 18 only passes the lowercase HTML attribute through.
+          {...{ fetchpriority: "high" }}
+          className="h-full w-full rounded-full object-cover"
+        />
+      ) : (
+        <div
+          aria-hidden
+          className="flex h-full w-full items-center justify-center rounded-full text-2xl font-semibold text-muted-foreground lg:text-6xl"
+        >
+          {initialsOf(profile.fullName)}
+        </div>
       )}
-    </figcaption>
-  </figure>
-);
+    </div>
+  );
+};
+
+/** The evidence, in the first screen: figures derived from the portfolio's own data. */
+const ProofStrip = () => {
+  const facts = useFacts();
+  if (!facts.length) return null;
+  return (
+    <dl className="mt-12 grid grid-cols-2 gap-x-6 gap-y-6 border-t pt-8 sm:grid-cols-4 lg:mt-16">
+      {facts.map(({ value, label }) => (
+        <div key={label} className="flex flex-col gap-1">
+          <dt className="order-last text-sm text-muted-foreground">{label}</dt>
+          <dd className="text-[1.375rem] font-semibold leading-tight tabular-nums tracking-[-0.01em]">
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+};
+
+const linkClass =
+  "inline-flex min-h-11 items-center gap-2 text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline";
 
 export const HeroSection = ({
   profile,
   loading,
+  error = false,
+  onRetry,
 }: {
   profile?: PublicProfile | undefined;
   loading: boolean;
+  /** The profile couldn't be loaded (key missing, revoked or the network failed). */
+  error?: boolean;
+  onRetry?: () => void;
 }) => {
-  const role = profile?.titles?.[0] ?? personal.typewriterWords[0];
+  const role = roleOf(profile);
+  const pitch = pitchOf(profile);
   const links = [
     { href: profile?.githubURL, label: "GitHub", Icon: Github },
     { href: profile?.linkedInURL, label: "LinkedIn", Icon: Linkedin },
     { href: profile?.contactEmail && `mailto:${profile.contactEmail}`, label: "Email", Icon: Mail },
   ].filter((l): l is { href: string; label: string; Icon: typeof Github } => Boolean(l.href));
 
+  if (!loading && (error || !profile)) {
+    return (
+      <section aria-label="Introduction">
+        <Container className="py-16 sm:py-24">
+          <div role="alert" className="max-w-xl rounded-surface border p-6">
+            <h1 className="text-xl font-semibold">This portfolio isn&apos;t available right now</h1>
+            <p className="mt-2 text-muted-foreground">
+              It may be temporarily offline. Please try again in a moment.
+            </p>
+            {onRetry && (
+              <Button variant="outline" className="mt-5" onClick={onRetry}>
+                Try again
+              </Button>
+            )}
+          </div>
+        </Container>
+      </section>
+    );
+  }
+
+  if (loading || !profile) {
+    return (
+      <section aria-label="Introduction">
+        <Container className="grid gap-10 pb-12 pt-12 lg:grid-cols-[minmax(0,1fr)_280px] lg:pt-20">
+          <div className="space-y-5" aria-busy="true" aria-label="Loading">
+            <Skeleton className="h-5 w-48" />
+            <Skeleton className="h-16 w-4/5" />
+            <Skeleton className="h-7 w-3/5" />
+          </div>
+          <Skeleton className="hidden aspect-square w-full rounded-full lg:block" />
+        </Container>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Introduction">
-      <Container className="grid items-center gap-12 py-12 sm:py-16 lg:grid-cols-12 lg:gap-10 lg:py-24">
-        {loading || !profile ? (
-          <>
-            <div className="space-y-5 lg:col-span-7">
-              <Skeleton className="h-6 w-48" />
-              <Skeleton className="h-16 w-4/5" />
-              <Skeleton className="h-7 w-3/5" />
-            </div>
-            <Skeleton className="mx-auto aspect-[3/4] w-full max-w-[20rem] lg:col-span-5" />
-          </>
-        ) : (
-          <>
-            <div className="lg:col-span-7">
-              <p className="text-lg text-muted-foreground">{role}</p>
-              <h1 className="mt-3 text-[clamp(2.75rem,1.8rem+4vw,5rem)] font-semibold leading-[1.02] tracking-[-0.03em]">
-                {profile.fullName}
-              </h1>
-              <p className="mt-6 max-w-[36rem] text-lg leading-relaxed text-muted-foreground sm:text-xl">
-                {personal.heroStatement}
+      <Container className="pb-12 pt-10 lg:pb-16 lg:pt-20">
+        {/* Phones: the photo sits beside the name; desktop: beside the whole introduction. */}
+        <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-x-5 gap-y-6 [grid-template-areas:'title_photo''body_body'] sm:grid-cols-[minmax(0,1fr)_9rem] lg:grid-cols-[minmax(0,1fr)_280px] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:[grid-template-areas:'title_photo''body_photo']">
+          <div className="self-end [grid-area:title] lg:self-auto">
+            {role && (
+              <p className="font-code text-[0.8125rem] uppercase tracking-[0.08em] text-muted-foreground">
+                {role}
               </p>
+            )}
+            <h1 className="mt-3 text-[clamp(2.75rem,1.6rem+4vw,4.25rem)] font-semibold leading-[1.05] tracking-[-0.03em]">
+              {profile.fullName}
+            </h1>
+          </div>
 
-              <div className="mt-9 flex flex-wrap items-center gap-3">
-                <Button asChild size="lg">
-                  <Link to="/#projects">See my work</Link>
+          <div className="self-center [grid-area:photo]">
+            <Portrait profile={profile} />
+          </div>
+
+          <div className="[grid-area:body]">
+            {pitch && <p className="max-w-[60ch] text-lg leading-relaxed text-muted-foreground">{pitch}</p>}
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <Button asChild size="lg">
+                <Link to="/#projects">See my work</Link>
+              </Button>
+              {profile.resume?.url && (
+                <Button asChild size="lg" variant="outline">
+                  <a href={profile.resume.url} target="_blank" rel="noopener noreferrer">
+                    <FileText aria-hidden /> View résumé
+                  </a>
                 </Button>
-                {profile.resume?.url && (
-                  <Button asChild size="lg" variant="outline">
-                    <a href={profile.resume.url} target="_blank" rel="noopener noreferrer">
-                      <FileText aria-hidden /> View resume
-                    </a>
-                  </Button>
-                )}
-              </div>
-
+              )}
               {links.length > 0 && (
-                <ul className="-ml-3 mt-6 flex items-center gap-1">
+                <ul className="flex flex-wrap items-center gap-x-5 sm:ml-4">
                   {links.map(({ href, label, Icon }) => (
                     <li key={label}>
-                      <Button asChild variant="ghost" size="icon" className="h-11 w-11">
-                        <a
-                          href={href}
-                          target={href.startsWith("http") ? "_blank" : undefined}
-                          rel="noopener noreferrer"
-                          aria-label={label}
-                        >
-                          <Icon aria-hidden />
-                        </a>
-                      </Button>
+                      <a
+                        href={href}
+                        target={href.startsWith("http") ? "_blank" : undefined}
+                        rel="noopener noreferrer"
+                        className={linkClass}
+                      >
+                        <Icon aria-hidden className="h-4 w-4" />
+                        {label}
+                        {href.startsWith("http") && (
+                          <span className="sr-only"> profile (opens in a new tab)</span>
+                        )}
+                      </a>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
+          </div>
+        </div>
 
-            <div className="lg:col-span-5">
-              <PortraitCard profile={profile} role={role} />
-            </div>
-          </>
-        )}
+        <ProofStrip />
       </Container>
     </section>
   );

@@ -1,16 +1,30 @@
-import { ArrowUpDown, Copy } from "lucide-react";
+import { Copy } from "lucide-react";
 
 import { PaginationBar } from "@/shared/components/pagination-bar";
+import { TableFrame } from "@/shared/components/panel";
+import { SortableHead } from "@/shared/components/sortable-head";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states";
 import { formatDate, formatDateTime, formatRelative } from "@/shared/lib/format";
 import type { Paginated } from "@/shared/types/api";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 
 import type { Lead } from "../api";
 import { StageBadge } from "./badges";
+
+/** Sort keys the backend allowlists for /admin/leads (first = default). */
+export const LEAD_SORTS = [
+  "-createdAt",
+  "createdAt",
+  "name",
+  "-name",
+  "-demo.scheduledAt",
+  "demo.scheduledAt",
+  "-updatedAt",
+  "updatedAt",
+] as const;
+export type LeadSort = (typeof LEAD_SORTS)[number];
 
 interface LeadTableProps {
   data: Paginated<Lead> | undefined;
@@ -18,38 +32,14 @@ interface LeadTableProps {
   fetching: boolean;
   error: unknown;
   sort: string;
-  onSortChange: (sort: string) => void;
+  onSortChange: (sort: LeadSort) => void;
   onPageChange: (page: number) => void;
   onOpen: (lead: Lead) => void;
   onRetry: () => void;
+  /** Search or a stage filter is active: an empty result means "no match", not "no leads". */
+  filtered: boolean;
+  onClearFilters: () => void;
 }
-
-const SortHeader = ({
-  label,
-  field,
-  sort,
-  onSortChange,
-}: {
-  label: string;
-  field: string;
-  sort: string;
-  onSortChange: (s: string) => void;
-}) => {
-  const active = sort.replace(/^-/, "") === field;
-  const desc = sort.startsWith("-");
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="-ml-3 h-8"
-      onClick={() => onSortChange(active && desc ? field : `-${field}`)}
-      aria-label={`Sort by ${label}`}
-    >
-      {label}
-      <ArrowUpDown className={active ? "text-foreground" : "text-muted-foreground/50"} />
-    </Button>
-  );
-};
 
 /** Table view of leads: sortable, paginated, filtered by the page's toolbar. */
 export const LeadTable = ({
@@ -62,52 +52,87 @@ export const LeadTable = ({
   onPageChange,
   onOpen,
   onRetry,
+  filtered,
+  onClearFilters,
 }: LeadTableProps) => {
   if (loading) return <LoadingState />;
   if (error) return <ErrorState error={error} onRetry={onRetry} />;
   if (!data?.items.length) {
-    return (
-      <EmptyState title="No leads match" description="Change the filters, or share your booking link." />
+    return filtered ? (
+      <EmptyState
+        title="No leads match"
+        description="Nothing matches this search or stage."
+        action={
+          <Button variant="outline" size="sm" onClick={onClearFilters}>
+            Clear filters
+          </Button>
+        }
+      />
+    ) : (
+      <EmptyState
+        title="No leads yet"
+        description="Requests from your booking page appear here. Share the booking link to get the first one."
+      />
     );
   }
 
+  const sortTo = (s: string) => onSortChange(s as LeadSort);
+
   return (
     <div className="grid gap-2">
-      <Card className={fetching ? "opacity-70 transition-opacity" : undefined}>
+      <TableFrame fetching={fetching}>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>
-                <SortHeader label="Prospect" field="name" sort={sort} onSortChange={onSortChange} />
-              </TableHead>
+              <SortableHead
+                label="Prospect"
+                field="name"
+                firstDirection="asc"
+                sort={sort}
+                onSortChange={sortTo}
+              />
               <TableHead>Stage</TableHead>
-              <TableHead className="hidden lg:table-cell">
-                <SortHeader label="Demo" field="demo.scheduledAt" sort={sort} onSortChange={onSortChange} />
-              </TableHead>
-              <TableHead className="hidden md:table-cell">
-                <SortHeader label="Requested" field="createdAt" sort={sort} onSortChange={onSortChange} />
-              </TableHead>
-              <TableHead className="hidden xl:table-cell">
-                <SortHeader label="Updated" field="updatedAt" sort={sort} onSortChange={onSortChange} />
-              </TableHead>
+              <SortableHead
+                label="Demo"
+                field="demo.scheduledAt"
+                sort={sort}
+                onSortChange={sortTo}
+                className="hidden lg:table-cell"
+              />
+              <SortableHead
+                label="Requested"
+                field="createdAt"
+                sort={sort}
+                onSortChange={sortTo}
+                className="hidden md:table-cell"
+              />
+              <SortableHead
+                label="Updated"
+                field="updatedAt"
+                sort={sort}
+                onSortChange={sortTo}
+                className="hidden xl:table-cell"
+              />
             </TableRow>
           </TableHeader>
           <TableBody>
             {data.items.map((lead) => (
-              <TableRow
-                key={lead._id}
-                tabIndex={0}
-                onClick={() => onOpen(lead)}
-                onKeyDown={(e) => e.key === "Enter" && onOpen(lead)}
-                className="cursor-pointer"
-              >
+              // The name is a real button stretched over the row: keyboard and screen
+              // reader users get one focusable, named control per lead.
+              <TableRow key={lead._id} className="relative cursor-pointer">
                 <TableCell>
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 font-medium">
-                      {lead.name}
+                      <button
+                        type="button"
+                        onClick={() => onOpen(lead)}
+                        className="text-left before:absolute before:inset-0 before:content-[''] hover:underline focus-visible:outline-none focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
+                      >
+                        {lead.name}
+                      </button>
                       {lead.flags.includes("possible_duplicate") && (
                         <Badge variant="outline" className="font-normal">
-                          <Copy className="h-3 w-3" /> Duplicate?
+                          <Copy aria-hidden className="h-3 w-3" /> Duplicate?
                         </Badge>
                       )}
                     </p>
@@ -132,7 +157,7 @@ export const LeadTable = ({
             ))}
           </TableBody>
         </Table>
-      </Card>
+      </TableFrame>
       <PaginationBar meta={data.meta} onPageChange={onPageChange} />
     </div>
   );

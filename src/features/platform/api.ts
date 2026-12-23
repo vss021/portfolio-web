@@ -81,6 +81,10 @@ export interface ChangeStageInput {
 
 export type TenantStatus = "provisioning" | "active" | "suspended" | "offboarding" | "archived";
 
+/** Sort keys allowlisted by /admin/tenants (first = default). */
+export const TENANT_SORTS = ["-createdAt", "createdAt", "name", "-name", "status", "-status"] as const;
+export type TenantSort = (typeof TENANT_SORTS)[number];
+
 export interface PlatformTenant {
   _id: string;
   name: string;
@@ -92,6 +96,55 @@ export interface PlatformTenant {
   suspendedAt?: string;
   suspensionReason?: string;
   createdAt: string;
+}
+
+export interface TenantKeyMeta {
+  keyId: string;
+  status: "active" | "rotated" | "revoked";
+  allowedOrigins: string[];
+  createdAt: string;
+  lastUsedAt?: string;
+  rotatedAt?: string;
+  expiresAt?: string;
+  revokedAt?: string;
+}
+
+/** GET /admin/tenants/:id: metadata only (never portfolio content). */
+export interface PlatformTenantDetail extends PlatformTenant {
+  primaryAdminUserId?: string;
+  approvedLeadId?: string;
+  updatedAt?: string;
+  keys: TenantKeyMeta[];
+}
+
+export type AuditOutcome = "success" | "failure";
+
+/** One audit log entry (contract C3). */
+export interface AuditEvent {
+  id: string;
+  action: string;
+  actorType: "user" | "system" | "api_key";
+  actor: { id: string; name: string; email: string } | null;
+  targetType?: string;
+  targetId?: string;
+  tenant?: { id: string; name: string; slug: string } | null;
+  outcome: AuditOutcome;
+  reason?: string;
+  metadata?: Record<string, unknown>;
+  requestId?: string;
+  createdAt: string;
+}
+
+export interface AuditQuery {
+  page?: number;
+  limit?: number;
+  action?: string;
+  tenantId?: string;
+  actorUserId?: string;
+  outcome?: AuditOutcome;
+  /** ISO date-time */
+  from?: string;
+  to?: string;
 }
 
 export interface PlatformDashboard {
@@ -133,7 +186,7 @@ export const platformApi = baseApi.injectEndpoints({
       transformResponse: unwrap<Lead>,
       invalidatesTags: [...LEAD_TAGS],
     }),
-    updateLead: build.mutation<Lead, { id: string; demo?: LeadDemo }>({
+    updateLead: build.mutation<Lead, { id: string; demo?: LeadDemo; assigneeUserId?: string | null }>({
       query: ({ id, ...body }) => ({ url: `/admin/leads/${id}`, method: "PATCH", body }),
       transformResponse: unwrap<Lead>,
       invalidatesTags: [...LEAD_TAGS],
@@ -175,13 +228,23 @@ export const platformApi = baseApi.injectEndpoints({
       transformResponse: unwrapPage<PlatformTenant>,
       providesTags: ["PlatformTenant"],
     }),
+    platformTenant: build.query<PlatformTenantDetail, string>({
+      query: (id) => `/admin/tenants/${id}`,
+      transformResponse: unwrap<PlatformTenantDetail>,
+      providesTags: (_r, _e, id) => [{ type: "PlatformTenant", id }],
+    }),
+    auditEvents: build.query<Paginated<AuditEvent>, AuditQuery>({
+      query: (params) => ({ url: "/admin/audit-events", params: cleanParams(params) }),
+      transformResponse: unwrapPage<AuditEvent>,
+      providesTags: ["AuditEvent"],
+    }),
     changeTenantStatus: build.mutation<
       PlatformTenant,
       { id: string; status: TenantStatus; reason?: string; publicAccessEnabled?: boolean }
     >({
       query: ({ id, ...body }) => ({ url: `/admin/tenants/${id}/status`, method: "PATCH", body }),
       transformResponse: unwrap<PlatformTenant>,
-      invalidatesTags: ["PlatformTenant", "PlatformDashboard"],
+      invalidatesTags: ["PlatformTenant", "PlatformDashboard", "AuditEvent"],
     }),
     rotateTenantKey: build.mutation<{ keyId: string; token: string }, { id: string; reason: string }>({
       query: ({ id, reason }) => ({
@@ -190,6 +253,8 @@ export const platformApi = baseApi.injectEndpoints({
         body: { reason },
       }),
       transformResponse: unwrap<{ keyId: string; token: string }>,
+      // The detail view lists key metadata; the list view doesn't show keys.
+      invalidatesTags: (_r, _e, { id }) => [{ type: "PlatformTenant", id }, "AuditEvent"],
     }),
   }),
 });
@@ -207,6 +272,8 @@ export const {
   useDeleteLeadNoteMutation,
   useResendInvitationMutation,
   usePlatformTenantsQuery,
+  usePlatformTenantQuery,
+  useAuditEventsQuery,
   useChangeTenantStatusMutation,
   useRotateTenantKeyMutation,
 } = platformApi;

@@ -2,16 +2,18 @@ import { Suspense } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import { ForgotPasswordPage, LoginPage, ResetPasswordPage } from "@/features/auth";
-import { HomePage, ProjectPage } from "@/features/portfolio";
+import { HomePage, ProjectPage, PublicNotFoundPage } from "@/features/portfolio";
 import { LoadingState } from "@/shared/components/states";
 import { PERMISSIONS } from "@/shared/config/permissions";
 
 import { RequireAuth, RequirePermission } from "./guards/guards";
-import { DashboardLayout } from "./layouts/dashboard-layout";
 import { PublicLayout } from "./layouts/public-layout";
 import {
+  ActivityPage,
+  AuditLogPage,
   BookingPage,
   CodingPlatformsPage,
+  DashboardLayout,
   InvitePage,
   MessagesPage,
   OnboardingPage,
@@ -20,6 +22,7 @@ import {
   ProfileSettingsPage,
   ProjectEditorPage,
   ProjectsPage,
+  SiteConnectionPage,
   SkillsPage,
   TenantsPage,
   TimelinePage,
@@ -64,6 +67,8 @@ export const router = createBrowserRouter(
             </Suspense>
           ),
         },
+        // Unknown public URLs get the site 404, inside the header and footer.
+        { path: "*", element: <PublicNotFoundPage /> },
       ],
     },
 
@@ -78,7 +83,9 @@ export const router = createBrowserRouter(
       path: "/dashboard",
       element: (
         <RequireAuth>
-          <DashboardLayout />
+          <Suspense fallback={<LoadingState className="min-h-screen" />}>
+            <DashboardLayout />
+          </Suspense>
         </RequireAuth>
       ),
       children: [
@@ -99,6 +106,10 @@ export const router = createBrowserRouter(
           element: <RequirePermission permission={P.TENANTS_READ_ANY} />,
           children: [{ path: "tenants", element: <TenantsPage /> }],
         },
+        {
+          element: <RequirePermission permission={P.AUDIT_READ_PLATFORM} />,
+          children: [{ path: "audit", element: <AuditLogPage /> }],
+        },
 
         // Client Admin
         {
@@ -117,11 +128,17 @@ export const router = createBrowserRouter(
           element: <RequirePermission permission={P.MESSAGES_READ} />,
           children: [{ path: "messages", element: <MessagesPage /> }],
         },
+        {
+          element: <RequirePermission permission={P.TENANT_KEY_MANAGE_OWN} />,
+          children: [{ path: "site-connection", element: <SiteConnectionPage /> }],
+        },
+        {
+          element: <RequirePermission permission={P.AUDIT_READ_TENANT} />,
+          children: [{ path: "activity", element: <ActivityPage /> }],
+        },
         { path: "*", element: <NotFound /> },
       ],
     },
-
-    { path: "*", element: <NotFound /> },
   ],
   {
     // Opt in to React Router v7 behaviour now (silences the upgrade warnings).

@@ -15,7 +15,6 @@ import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states
 import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { toFormData } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Progress } from "@/shared/ui/misc";
 
@@ -26,7 +25,17 @@ import {
   useSkillsQuery,
   useUpdateSkillMutation,
 } from "../api";
-import { PublishSwitch, RowActions } from "../components/content-controls";
+import {
+  ContentTile,
+  PublishOnCreateField,
+  PublishSwitch,
+  RowActions,
+  TileMedia,
+} from "../components/content-controls";
+import { SortableArea, SortableBlock, TruncatedNotice } from "../components/reorder";
+import { ReadOnlyNote } from "../components/workspace-access";
+import { useReorder } from "../hooks/use-reorder";
+import { useWorkspaceAccess } from "../hooks/use-workspace-access";
 
 const schema = z.object({
   title: z.string().trim().min(1, "Name the skill.").max(100),
@@ -40,18 +49,22 @@ const SkillDialog = ({
   skill,
   open,
   editOnOpen = false,
+  readOnly = false,
   onClose,
 }: {
   skill?: Skill;
   open: boolean;
   /** Opened from the row's "Edit" action: start unlocked instead of read-only. */
   editOnOpen?: boolean;
+  /** Workspace is read-only: details only, no Edit. */
+  readOnly?: boolean;
   onClose: () => void;
 }) => {
   const [create, createState] = useCreateSkillMutation();
   const [update, updateState] = useUpdateSkillMutation();
   const [icon, setIcon] = useState<File | null>(null);
   const [iconError, setIconError] = useState<string>();
+  const [publish, setPublish] = useState(true);
   const {
     register,
     handleSubmit,
@@ -66,6 +79,7 @@ const SkillDialog = ({
     reset({ title: skill?.title ?? "", proficiency: String(skill?.proficiency ?? 70) });
     setIcon(null);
     setIconError(undefined);
+    setPublish(true);
   }, [skill, reset]);
   const dirty = isDirty || !!icon;
   // Existing skills open read-only ("Edit" unlocks them); a new skill is a create form.
@@ -92,7 +106,7 @@ const SkillDialog = ({
     }
     try {
       const body = icon
-        ? toFormData({ ...values, ...(!skill && { status: "published" }) }, { svg: icon })
+        ? toFormData({ ...values, ...(!skill && { status: publish ? "published" : "draft" }) }, { svg: icon })
         : values;
       if (skill) await update({ id: skill._id, body }).unwrap();
       else await create(body).unwrap();
@@ -111,16 +125,18 @@ const SkillDialog = ({
         onBack={() => mode.guard(onClose)}
         title={!skill ? "Add skill" : mode.editing ? "Edit skill" : "Skill details"}
         footer={
-          <EditActions
-            editing={mode.editing}
-            dirty={dirty}
-            saving={createState.isLoading || updateState.isLoading}
-            onEdit={mode.edit}
-            onCancel={mode.cancel}
-            saveLabel={skill ? "Save changes" : "Add skill"}
-            form={formId}
-            alwaysShowSave={!skill}
-          />
+          readOnly ? undefined : (
+            <EditActions
+              editing={mode.editing}
+              dirty={dirty}
+              saving={createState.isLoading || updateState.isLoading}
+              onEdit={mode.edit}
+              onCancel={mode.cancel}
+              saveLabel={skill ? "Save changes" : "Add skill"}
+              form={formId}
+              alwaysShowSave={!skill}
+            />
+          )
         }
       >
         <form id={formId} onSubmit={(e) => void onSubmit(e)} noValidate>
@@ -144,6 +160,7 @@ const SkillDialog = ({
               hint="SVG or PNG, up to 1 MB."
               readOnly={!mode.editing}
             />
+            {!skill && <PublishOnCreateField checked={publish} onChange={setPublish} />}
           </EditableFieldset>
         </form>
       </DetailPanel>
@@ -156,6 +173,8 @@ export const SkillsPage = () => {
   const { data, isLoading, error, refetch } = useSkillsQuery({ sort: "sortOrder" });
   const [update] = useUpdateSkillMutation();
   const [remove] = useDeleteSkillMutation();
+  const { writable, reason } = useWorkspaceAccess();
+  const reorder = useReorder("skills", data?.items);
   const [editing, setEditing] = useState<Skill | undefined>();
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -165,57 +184,95 @@ export const SkillsPage = () => {
     setEditOnOpen(edit);
     setDialogOpen(true);
   };
+  const labelOf = (id: string) => reorder.items.find((s) => s._id === id)?.title ?? "item";
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title="Skills"
-        description="What you're good at, with a proficiency level."
+        description="What you're good at, with a proficiency level. Drag to set the order visitors see."
         actions={
-          <Button onClick={() => open()}>
+          <Button onClick={() => open()} disabled={!writable} title={reason}>
             <Plus /> Add skill
           </Button>
         }
       />
+      <ReadOnlyNote />
+      {data && <TruncatedNotice shown={data.items.length} total={data.meta.total} />}
       {isLoading ? (
         <LoadingState />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : !data?.items.length ? (
-        <EmptyState title="No skills yet" description="Add the technologies you work with." />
+        <EmptyState
+          title="No skills yet"
+          description="Add the technologies you work with and how well you know each."
+          action={
+            writable && (
+              <Button onClick={() => open()}>
+                <Plus /> Add skill
+              </Button>
+            )
+          }
+        />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {data.items.map((skill) => (
-            <Card key={skill._id} className="flex flex-col gap-4 p-4">
-              <div className="flex items-start gap-3">
-                <img src={skill.svg.url} alt="" className="h-10 w-10 shrink-0 object-contain" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{skill.title}</p>
-                  <div className="mt-2 flex items-center gap-2">
-                    <Progress value={skill.proficiency} className="h-1.5" />
-                    <span className="w-9 text-right text-xs text-muted-foreground">{skill.proficiency}%</span>
-                  </div>
-                </div>
-                <RowActions
-                  name={skill.title}
-                  onView={() => open(skill)}
-                  onEdit={() => open(skill, true)}
-                  onDelete={() => remove(skill._id).unwrap()}
-                />
-              </div>
-              <PublishSwitch
+        <SortableArea enabled={writable} labelOf={labelOf} onMove={(a, o) => void reorder.moveTo(a, o)}>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {reorder.items.map((skill) => (
+              <SortableBlock
+                key={skill._id}
+                id={skill._id}
                 label={skill.title}
-                status={skill.status}
-                onChange={(status) => update({ id: skill._id, body: { status } }).unwrap()}
-              />
-            </Card>
-          ))}
-        </div>
+                mode={writable ? "on" : "hidden"}
+              >
+                {(handle) => (
+                  <ContentTile
+                    handle={handle}
+                    media={<TileMedia src={skill.svg.url} />}
+                    title={skill.title}
+                    onOpen={() => open(skill)}
+                    meta={
+                      <div className="mt-2 flex items-center gap-2">
+                        <Progress
+                          value={skill.proficiency}
+                          className="h-1.5"
+                          aria-label={`${skill.title} proficiency`}
+                        />
+                        <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">
+                          {skill.proficiency}%
+                        </span>
+                      </div>
+                    }
+                    actions={
+                      <RowActions
+                        name={skill.title}
+                        readOnly={!writable}
+                        move={reorder.moveActions(skill._id)}
+                        onView={() => open(skill)}
+                        onEdit={() => open(skill, true)}
+                        onDelete={() => remove(skill._id).unwrap()}
+                      />
+                    }
+                    footer={
+                      <PublishSwitch
+                        label={skill.title}
+                        status={skill.status}
+                        disabled={!writable}
+                        onChange={(status) => update({ id: skill._id, body: { status } }).unwrap()}
+                      />
+                    }
+                  />
+                )}
+              </SortableBlock>
+            ))}
+          </div>
+        </SortableArea>
       )}
       <SkillDialog
         skill={editing}
         open={dialogOpen}
         editOnOpen={editOnOpen}
+        readOnly={!writable}
         onClose={() => setDialogOpen(false)}
       />
     </div>

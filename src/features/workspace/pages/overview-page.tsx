@@ -1,16 +1,20 @@
-import { Briefcase, Clock, ExternalLink, KeyRound, Mail, Sparkles, Wrench } from "lucide-react";
+import { ArrowRight, Briefcase, Clock, ExternalLink, Link2, Sparkles, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { useSession } from "@/features/auth";
 import { PageHeader } from "@/shared/components/page-header";
+import { DetailList, Panel, PanelEmpty, PanelList, PanelRow } from "@/shared/components/panel";
+import { StatGrid, StatTile } from "@/shared/components/stat-grid";
 import { formatRelative } from "@/shared/lib/format";
+import type { ContentStatus } from "@/shared/types/api";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Skeleton } from "@/shared/ui/misc";
 
 import {
+  useCodingPlatformsQuery,
   useMessagesQuery,
+  useProfileQuery,
   useProjectsQuery,
   useSkillsQuery,
   useTenantKeysQuery,
@@ -18,154 +22,238 @@ import {
   useToolsQuery,
 } from "../api";
 
-interface StatProps {
+/** Published vs drafts; `total` is the server's count, so nothing beyond a page is missed. */
+const countStatus = (list: { items: { status: ContentStatus }[]; meta: { total: number } } | undefined) => {
+  const published = list?.items.filter((i) => i.status === "published").length ?? 0;
+  return { published, drafts: Math.max((list?.meta.total ?? 0) - published, 0) };
+};
+const draftHint = (drafts: number) =>
+  drafts > 0 ? `published · ${drafts} draft${drafts > 1 ? "s" : ""}` : "published";
+
+interface Todo {
   label: string;
+  detail: string;
   to: string;
-  icon: React.ElementType;
-  items?: { status: string }[] | undefined;
-  loading: boolean;
 }
 
-const ContentStat = ({ label, to, icon: Icon, items, loading }: StatProps) => {
-  const published = items?.filter((i) => i.status === "published").length ?? 0;
-  const drafts = (items?.length ?? 0) - published;
-  return (
-    <Link to={to}>
-      <Card className="transition-colors hover:border-primary/50">
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardDescription>{label}</CardDescription>
-          <Icon className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <Skeleton className="h-8 w-16" />
-          ) : (
-            <>
-              <p className="text-3xl font-semibold">{published}</p>
-              <p className="text-xs text-muted-foreground">
-                published{drafts > 0 && ` · ${drafts} draft${drafts > 1 ? "s" : ""}`}
-              </p>
-            </>
-          )}
-        </CardContent>
-      </Card>
-    </Link>
-  );
-};
-
-/** Client Admin home: what's live, what's pending, and how the site is connected. */
+/** Client Admin home: what's live, what needs doing, and how the site is connected. */
 export const WorkspaceOverviewPage = () => {
   const { user, tenant } = useSession();
+  const profile = useProfileQuery();
   const projects = useProjectsQuery();
   const skills = useSkillsQuery();
   const timelines = useTimelinesQuery();
   const tools = useToolsQuery();
+  const platforms = useCodingPlatformsQuery();
   const unread = useMessagesQuery({ isRead: false, limit: 5 });
   const keys = useTenantKeysQuery();
   const activeKey = keys.data?.find((k) => k.status === "active");
+  // The client's own site, never this platform's "/": the first allowed origin is where their site lives.
+  const siteUrl = activeKey?.allowedOrigins[0];
+
+  const stats = {
+    projects: countStatus(projects.data),
+    skills: countStatus(skills.data),
+    timeline: countStatus(timelines.data),
+    tools: countStatus(tools.data),
+    platforms: countStatus(platforms.data),
+  };
+  const unreadTotal = unread.data?.meta.total ?? 0;
+  const drafts = Object.values(stats).reduce((n, s) => n + s.drafts, 0);
+
+  // Derived next steps, so the overview says what to do rather than just reporting numbers.
+  const todos: Todo[] = [
+    unreadTotal > 0 && {
+      label: `Reply to ${unreadTotal} message${unreadTotal > 1 ? "s" : ""}`,
+      detail: "Visitors are waiting on an answer.",
+      to: "/dashboard/messages",
+    },
+    !profile.isLoading &&
+      !profile.data?.resume?.url && {
+        label: "Upload your resume",
+        detail: "Recruiters look for the View resume button first.",
+        to: "/dashboard/profile",
+      },
+    !profile.isLoading &&
+      !profile.data?.avatar?.url && {
+        label: "Add a profile photo",
+        detail: "Shown on your portfolio's intro.",
+        to: "/dashboard/profile",
+      },
+    !keys.isLoading &&
+      !activeKey && {
+        label: "Connect your site",
+        detail: "Create a key so your site can show your published content.",
+        to: "/dashboard/site-connection",
+      },
+    stats.projects.drafts > 0 && {
+      label: `Publish or finish ${stats.projects.drafts} draft project${stats.projects.drafts > 1 ? "s" : ""}`,
+      detail: "Drafts stay hidden from your public site.",
+      to: "/dashboard/projects",
+    },
+  ].filter(Boolean) as Todo[];
+  const loadingTodos = profile.isLoading || unread.isLoading || projects.isLoading || keys.isLoading;
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title={`Welcome back, ${user?.fullName.split(" ")[0] ?? ""}`}
-        description={tenant ? `Workspace: ${tenant.name}` : undefined}
+        description={
+          drafts > 0
+            ? `${drafts} item${drafts > 1 ? "s are" : " is"} still in drafts and hidden from visitors.`
+            : "Everything you've added is live on your portfolio."
+        }
         actions={
-          <Button asChild variant="outline">
-            <a href="/" target="_blank" rel="noreferrer">
-              <ExternalLink /> View public site
-            </a>
-          </Button>
+          siteUrl ? (
+            <Button asChild variant="outline">
+              <a href={siteUrl} target="_blank" rel="noreferrer">
+                <ExternalLink /> View your site
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            </Button>
+          ) : (
+            !keys.isLoading && (
+              <Button asChild variant="outline">
+                <Link to="/dashboard/site-connection">
+                  <Link2 /> Connect your site
+                </Link>
+              </Button>
+            )
+          )
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <ContentStat
+      <StatGrid>
+        <StatTile
           label="Projects"
           to="/dashboard/projects"
           icon={Briefcase}
-          items={projects.data?.items}
+          value={stats.projects.published}
+          hint={draftHint(stats.projects.drafts)}
           loading={projects.isLoading}
         />
-        <ContentStat
+        <StatTile
           label="Skills"
           to="/dashboard/skills"
           icon={Sparkles}
-          items={skills.data?.items}
+          value={stats.skills.published}
+          hint={draftHint(stats.skills.drafts)}
           loading={skills.isLoading}
         />
-        <ContentStat
-          label="Timeline"
+        <StatTile
+          label="Timeline entries"
           to="/dashboard/timeline"
           icon={Clock}
-          items={timelines.data?.items}
+          value={stats.timeline.published}
+          hint={draftHint(stats.timeline.drafts)}
           loading={timelines.isLoading}
         />
-        <ContentStat
+        <StatTile
           label="Tools"
           to="/dashboard/tools"
           icon={Wrench}
-          items={tools.data?.items}
+          value={stats.tools.published}
+          hint={draftHint(stats.tools.drafts)}
           loading={tools.isLoading}
         />
-      </div>
+      </StatGrid>
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Mail className="h-4 w-4" /> Unread messages
-              </CardTitle>
-              <CardDescription>{unread.data?.meta.total ?? 0} waiting for a reply</CardDescription>
-            </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Panel
+          flush
+          title="Unread messages"
+          description={unread.isLoading ? "Checking your inbox…" : `${unreadTotal} waiting for a reply`}
+          action={
             <Button asChild variant="ghost" size="sm">
-              <Link to="/dashboard/messages">Open inbox</Link>
+              <Link to="/dashboard/messages">
+                Open inbox <ArrowRight />
+              </Link>
             </Button>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            {unread.isLoading && <Skeleton className="h-16" />}
-            {unread.data?.items.length === 0 && (
-              <p className="text-sm text-muted-foreground">You're all caught up.</p>
-            )}
-            {unread.data?.items.map((m) => (
-              <div key={m._id} className="flex items-start justify-between gap-4 rounded-md border p-3">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{m.subject}</p>
-                  <p className="truncate text-sm text-muted-foreground">
-                    {m.senderName} · {m.message}
-                  </p>
-                </div>
-                <span className="shrink-0 text-xs text-muted-foreground">{formatRelative(m.createdAt)}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+          }
+        >
+          {unread.isLoading ? (
+            <div className="grid gap-2 p-[var(--card-pad)]">
+              <Skeleton className="h-10" />
+              <Skeleton className="h-10" />
+            </div>
+          ) : !unread.data?.items.length ? (
+            <PanelEmpty>You&apos;re all caught up.</PanelEmpty>
+          ) : (
+            <PanelList>
+              {unread.data.items.map((m) => (
+                <PanelRow
+                  key={m._id}
+                  to="/dashboard/messages"
+                  highlight
+                  title={m.subject}
+                  meta={`${m.senderName} · ${m.message}`}
+                  aside={formatRelative(m.createdAt)}
+                />
+              ))}
+            </PanelList>
+          )}
+        </Panel>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4" /> Site connection
-            </CardTitle>
-            <CardDescription>Your frontend reads published content with a publishable key.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Workspace status</span>
-              <Badge variant={tenant?.status === "active" ? "success" : "warning"}>{tenant?.status}</Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Active key</span>
-              <code className="text-xs">{activeKey ? `pk_${activeKey.keyId}_…` : "none"}</code>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Last used</span>
-              <span>{formatRelative(activeKey?.lastUsedAt)}</span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Keys are shown in full only once. Ask the platform team to rotate a key if it leaked.
-            </p>
-          </CardContent>
-        </Card>
+        <div className="grid content-start gap-6">
+          <Panel flush title="Needs attention">
+            {loadingTodos ? (
+              <div className="p-[var(--card-pad)]">
+                <Skeleton className="h-12" />
+              </div>
+            ) : todos.length === 0 ? (
+              <PanelEmpty>Nothing to do. Your portfolio is complete.</PanelEmpty>
+            ) : (
+              <PanelList>
+                {todos.map((t) => (
+                  <PanelRow
+                    key={t.label}
+                    to={t.to}
+                    title={t.label}
+                    meta={t.detail}
+                    aside={<ArrowRight aria-hidden className="h-4 w-4" />}
+                  />
+                ))}
+              </PanelList>
+            )}
+          </Panel>
+
+          <Panel
+            title="Site connection"
+            description="Your site reads published content with a publishable key."
+            action={
+              <Button asChild variant="ghost" size="sm">
+                <Link to="/dashboard/site-connection">
+                  Manage <ArrowRight />
+                </Link>
+              </Button>
+            }
+          >
+            <DetailList
+              items={[
+                {
+                  label: "Workspace",
+                  value: (
+                    <Badge
+                      variant={tenant?.status === "active" ? "success" : "warning"}
+                      className="capitalize"
+                    >
+                      {tenant?.status ?? "unknown"}
+                    </Badge>
+                  ),
+                },
+                {
+                  label: "Active key",
+                  value: (
+                    <code className="font-code text-xs">
+                      {activeKey ? `pk_${activeKey.keyId}_…` : "None"}
+                    </code>
+                  ),
+                },
+                { label: "Last used", value: formatRelative(activeKey?.lastUsedAt) },
+              ]}
+            />
+          </Panel>
+        </div>
       </div>
     </div>
   );

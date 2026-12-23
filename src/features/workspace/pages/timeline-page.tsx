@@ -11,12 +11,11 @@ import { DiscardChangesDialog, EditableFieldset, EditActions } from "@/shared/co
 import { FormField } from "@/shared/components/form-field";
 import { OptionGroup } from "@/shared/components/option-group";
 import { PageHeader } from "@/shared/components/page-header";
+import { TableFrame } from "@/shared/components/panel";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states";
 import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { cn } from "@/shared/lib/utils";
-import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
 
@@ -28,7 +27,11 @@ import {
   useTimelinesQuery,
   useUpdateTimelineMutation,
 } from "../api";
-import { PublishSwitch, RowActions } from "../components/content-controls";
+import { PublishOnCreateField, PublishSwitch, RowActions } from "../components/content-controls";
+import { SortableArea, SortableBlock, TruncatedNotice } from "../components/reorder";
+import { ReadOnlyNote } from "../components/workspace-access";
+import { useReorder } from "../hooks/use-reorder";
+import { useWorkspaceAccess } from "../hooks/use-workspace-access";
 
 /** Labels follow the kind, so the same form reads naturally for a job and for a degree. */
 const KIND = {
@@ -55,7 +58,7 @@ const KIND = {
 const schema = z.object({
   kind: z.enum(["experience", "education"]),
   title: z.string().trim().min(1, "Add a title.").max(200),
-  organization: z.string().trim().min(1, "Add the name.").max(200),
+  organization: z.string().trim().max(200),
   organizationUrl: z.union([
     z.literal(""),
     z.url({ protocol: /^https?$/, error: "Enter a full http(s) URL, e.g. https://example.com" }),
@@ -82,16 +85,23 @@ const TimelineDialog = ({
   item,
   open,
   editOnOpen = false,
+  readOnly = false,
+  defaultKind = "experience",
   onClose,
 }: {
   item?: Timeline;
   open: boolean;
   /** Opened from the row's "Edit" action: start unlocked instead of read-only. */
   editOnOpen?: boolean;
+  /** Workspace is read-only: details only, no Edit. */
+  readOnly?: boolean;
+  /** New entries start as this kind (the filter in use). */
+  defaultKind?: TimelineKind;
   onClose: () => void;
 }) => {
   const [create, createState] = useCreateTimelineMutation();
   const [update, updateState] = useUpdateTimelineMutation();
+  const [publish, setPublish] = useState(true);
   const {
     register,
     handleSubmit,
@@ -102,7 +112,10 @@ const TimelineDialog = ({
   } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: toValues() });
   const kind = KIND[watch("kind")];
 
-  const restore = useCallback(() => reset(toValues(item)), [item, reset]);
+  const restore = useCallback(() => {
+    reset(item ? toValues(item) : { ...toValues(), kind: defaultKind });
+    setPublish(true);
+  }, [item, defaultKind, reset]);
   // Existing entries open read-only ("Edit" unlocks them); a new entry is a create form.
   const mode = useEditMode({
     dirty: isDirty,
@@ -123,7 +136,7 @@ const TimelineDialog = ({
   const onSubmit = handleSubmit(async (values) => {
     try {
       if (item) await update({ id: item._id, body: values }).unwrap();
-      else await create({ ...values, status: "published" }).unwrap();
+      else await create({ ...values, status: publish ? "published" : "draft" }).unwrap();
       mode.done();
       toast.success(item ? "Entry updated" : "Entry added");
       onClose();
@@ -139,21 +152,27 @@ const TimelineDialog = ({
         onBack={() => mode.guard(onClose)}
         title={!item ? "Add entry" : mode.editing ? "Edit entry" : "Entry details"}
         footer={
-          <EditActions
-            editing={mode.editing}
-            dirty={isDirty}
-            saving={createState.isLoading || updateState.isLoading}
-            onEdit={mode.edit}
-            onCancel={mode.cancel}
-            saveLabel={item ? "Save changes" : "Add entry"}
-            form={formId}
-            alwaysShowSave={!item}
-          />
+          readOnly ? undefined : (
+            <EditActions
+              editing={mode.editing}
+              dirty={isDirty}
+              saving={createState.isLoading || updateState.isLoading}
+              onEdit={mode.edit}
+              onCancel={mode.cancel}
+              saveLabel={item ? "Save changes" : "Add entry"}
+              form={formId}
+              alwaysShowSave={!item}
+            />
+          )
         }
       >
         <form id={formId} onSubmit={(e) => void onSubmit(e)} noValidate>
           <EditableFieldset editing={mode.editing} className="grid gap-4">
-            <FormField label="Type" htmlFor="kind">
+            {/* The radiogroup names itself ("Type"); the visible caption is decorative. */}
+            <div className="grid content-start gap-1.5">
+              <span aria-hidden className="text-sm font-medium leading-none">
+                Type
+              </span>
               <Controller
                 control={control}
                 name="kind"
@@ -170,7 +189,7 @@ const TimelineDialog = ({
                   />
                 )}
               />
-            </FormField>
+            </div>
             <FormField label={kind.title} htmlFor="title" required error={errors.title?.message}>
               <Input id="title" placeholder={kind.titlePlaceholder} {...register("title")} />
             </FormField>
@@ -178,7 +197,6 @@ const TimelineDialog = ({
               <FormField
                 label={kind.organization}
                 htmlFor="organization"
-                required
                 error={errors.organization?.message}
               >
                 <Input
@@ -212,6 +230,7 @@ const TimelineDialog = ({
             <FormField label="Description" htmlFor="description" required error={errors.description?.message}>
               <Textarea id="description" rows={4} {...register("description")} />
             </FormField>
+            {!item && <PublishOnCreateField checked={publish} onChange={setPublish} />}
           </EditableFieldset>
         </form>
       </DetailPanel>
@@ -222,10 +241,117 @@ const TimelineDialog = ({
 
 type Filter = "all" | TimelineKind;
 
-export const TimelinePage = () => {
-  const { data, isLoading, error, refetch } = useTimelinesQuery({ sort: "sortOrder" });
+const kindOf = (item: Timeline): TimelineKind => item.kind ?? "experience";
+
+/** One kind's entries, reorderable among themselves (visitors see the kinds separately). */
+const TimelineGroup = ({
+  kind,
+  items,
+  writable,
+  reorder,
+  onOpen,
+}: {
+  kind: TimelineKind;
+  items: Timeline[];
+  writable: boolean;
+  reorder: ReturnType<typeof useReorder<Timeline>>;
+  onOpen: (item: Timeline, edit?: boolean) => void;
+}) => {
   const [update] = useUpdateTimelineMutation();
   const [remove] = useDeleteTimelineMutation();
+  const meta = KIND[kind];
+  const Icon = meta.icon;
+  const labelOf = (id: string) => items.find((i) => i._id === id)?.title ?? "entry";
+
+  return (
+    <section aria-labelledby={`timeline-${kind}`} className="grid gap-3">
+      <h2 id={`timeline-${kind}`} className="flex items-center gap-2 font-semibold">
+        <Icon aria-hidden className="h-4 w-4 text-muted-foreground" /> {meta.label}
+        <span className="text-sm font-normal text-muted-foreground">({items.length})</span>
+      </h2>
+      <SortableArea enabled={writable} labelOf={labelOf} onMove={(a, o) => void reorder.moveTo(a, o)}>
+        <TableFrame className="divide-y">
+          {items.map((item) => (
+            <SortableBlock
+              key={item._id}
+              id={item._id}
+              label={item.title}
+              mode={writable ? "on" : "hidden"}
+              className="rounded-none bg-card"
+            >
+              {(handle) => (
+                <article className="flex flex-col gap-3 p-[var(--card-pad)] sm:flex-row sm:items-start">
+                  <div className="flex items-start gap-2">
+                    {handle}
+                    <span
+                      className={cn(
+                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-md [&_svg]:h-5 [&_svg]:w-5",
+                        kind === "education"
+                          ? "bg-sky-500/15 text-sky-700 dark:text-sky-400"
+                          : "bg-primary/15 text-primary",
+                      )}
+                    >
+                      <Icon />
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => onOpen(item)}
+                      className="text-left font-medium hover:underline"
+                    >
+                      {item.title}
+                    </button>
+                    {item.organization && (
+                      <p className="text-sm">
+                        {item.organizationUrl ? (
+                          <a
+                            href={item.organizationUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
+                          >
+                            {item.organization} <ExternalLink aria-hidden className="h-3 w-3" />
+                            <span className="sr-only">(opens in a new tab)</span>
+                          </a>
+                        ) : (
+                          item.organization
+                        )}
+                      </p>
+                    )}
+                    <p className="text-sm tabular-nums text-muted-foreground">{period(item)}</p>
+                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.description}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <PublishSwitch
+                      label={item.title}
+                      status={item.status}
+                      disabled={!writable}
+                      onChange={(status) => update({ id: item._id, body: { status } }).unwrap()}
+                    />
+                    <RowActions
+                      name={item.title}
+                      readOnly={!writable}
+                      move={reorder.moveActions(item._id, items)}
+                      onView={() => onOpen(item)}
+                      onEdit={() => onOpen(item, true)}
+                      onDelete={() => remove(item._id).unwrap()}
+                    />
+                  </div>
+                </article>
+              )}
+            </SortableBlock>
+          ))}
+        </TableFrame>
+      </SortableArea>
+    </section>
+  );
+};
+
+export const TimelinePage = () => {
+  const { data, isLoading, error, refetch } = useTimelinesQuery({ sort: "sortOrder" });
+  const { writable, reason } = useWorkspaceAccess();
+  const reorder = useReorder("timelines", data?.items);
   const [editing, setEditing] = useState<Timeline | undefined>();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
@@ -237,27 +363,40 @@ export const TimelinePage = () => {
     setDialogOpen(true);
   };
 
-  const items = data?.items ?? [];
-  const count = (kind: TimelineKind) => items.filter((i) => (i.kind ?? "experience") === kind).length;
-  const visible = filter === "all" ? items : items.filter((i) => (i.kind ?? "experience") === filter);
+  const items = reorder.items;
+  const ofKind = (kind: TimelineKind) => items.filter((i) => kindOf(i) === kind);
+  const kinds: TimelineKind[] = filter === "all" ? ["experience", "education"] : [filter];
+  const groups = kinds.map((kind) => ({ kind, items: ofKind(kind) })).filter((g) => g.items.length > 0);
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title="Timeline"
-        description="Your experience and education, shown on your portfolio."
+        description="Your experience and education, shown on your portfolio. Drag entries to set their order."
         actions={
-          <Button onClick={() => open()}>
+          <Button onClick={() => open()} disabled={!writable} title={reason}>
             <Plus /> Add entry
           </Button>
         }
       />
+      <ReadOnlyNote />
+      {data && <TruncatedNotice shown={data.items.length} total={data.meta.total} />}
       {isLoading ? (
         <LoadingState />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : !items.length ? (
-        <EmptyState title="Your timeline is empty" description="Add your work experience and education." />
+        <EmptyState
+          title="Your timeline is empty"
+          description="Add your work experience and education. Visitors read it as your career story."
+          action={
+            writable && (
+              <Button onClick={() => open()}>
+                <Plus /> Add entry
+              </Button>
+            )
+          }
+        />
       ) : (
         <>
           <OptionGroup<Filter>
@@ -267,75 +406,34 @@ export const TimelinePage = () => {
             className="w-fit"
             options={[
               { value: "all", label: `All (${items.length})` },
-              { value: "experience", label: `Experience (${count("experience")})`, icon: <Briefcase /> },
-              { value: "education", label: `Education (${count("education")})`, icon: <GraduationCap /> },
+              {
+                value: "experience",
+                label: `Experience (${ofKind("experience").length})`,
+                icon: <Briefcase />,
+              },
+              {
+                value: "education",
+                label: `Education (${ofKind("education").length})`,
+                icon: <GraduationCap />,
+              },
             ]}
           />
-          {!visible.length ? (
+          {!groups.length ? (
             <EmptyState
               title={`No ${filter} entries yet`}
               description="Add one with the button above, or switch the filter."
             />
           ) : (
-            <div className="grid gap-3">
-              {visible.map((item) => {
-                const meta = KIND[item.kind ?? "experience"];
-                const Icon = meta.icon;
-                return (
-                  <Card key={item._id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
-                    <span
-                      className={cn(
-                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg [&_svg]:h-5 [&_svg]:w-5",
-                        item.kind === "education"
-                          ? "bg-sky-500/15 text-sky-500"
-                          : "bg-primary/15 text-primary",
-                      )}
-                    >
-                      <Icon />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium">{item.title}</p>
-                        <Badge variant="secondary" className="text-[10px]">
-                          {meta.label}
-                        </Badge>
-                      </div>
-                      {item.organization && (
-                        <p className="text-sm">
-                          {item.organizationUrl ? (
-                            <a
-                              href={item.organizationUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
-                            >
-                              {item.organization} <ExternalLink className="h-3 w-3" />
-                            </a>
-                          ) : (
-                            item.organization
-                          )}
-                        </p>
-                      )}
-                      <p className="text-sm text-muted-foreground">{period(item)}</p>
-                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.description}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <PublishSwitch
-                        label={item.title}
-                        status={item.status}
-                        onChange={(status) => update({ id: item._id, body: { status } }).unwrap()}
-                      />
-                      <RowActions
-                        name={item.title}
-                        onView={() => open(item)}
-                        onEdit={() => open(item, true)}
-                        onDelete={() => remove(item._id).unwrap()}
-                      />
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
+            groups.map((g) => (
+              <TimelineGroup
+                key={g.kind}
+                kind={g.kind}
+                items={g.items}
+                writable={writable}
+                reorder={reorder}
+                onOpen={open}
+              />
+            ))
           )}
         </>
       )}
@@ -343,6 +441,8 @@ export const TimelinePage = () => {
         item={editing}
         open={dialogOpen}
         editOnOpen={editOnOpen}
+        readOnly={!writable}
+        defaultKind={filter === "all" ? "experience" : filter}
         onClose={() => setDialogOpen(false)}
       />
     </div>

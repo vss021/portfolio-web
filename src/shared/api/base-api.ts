@@ -1,7 +1,43 @@
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import {
+  type BaseQueryFn,
+  createApi,
+  type FetchArgs,
+  fetchBaseQuery,
+  type FetchBaseQueryError,
+} from "@reduxjs/toolkit/query/react";
 
 import { env } from "@/shared/config/env";
 import type { ApiSuccess, Paginated } from "@/shared/types/api";
+
+import { reportSessionExpired } from "./session-expiry";
+
+const sessionQuery = fetchBaseQuery({ baseUrl: env.apiUrl, credentials: "include" });
+
+/**
+ * A 401 on these is an answer, not an expired session: wrong credentials,
+ * the session probe that RequireAuth already handles, or flows that run
+ * without a session.
+ */
+const SESSION_AGNOSTIC = /^\/auth\/(login|logout|me|password\/(forgot|reset))(\/|$|\?)/;
+
+/**
+ * Session base query: when a signed-in request comes back 401 (cookie
+ * expired, session revoked, password changed elsewhere), hand over to the
+ * app's session-expired handler instead of leaving each page to render
+ * "Authentication required".
+ */
+const sessionBaseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
+  args,
+  api,
+  extraOptions,
+) => {
+  const result = await sessionQuery(args, api, extraOptions);
+  if (result.error?.status === 401) {
+    const url = typeof args === "string" ? args : args.url;
+    if (!SESSION_AGNOSTIC.test(url)) reportSessionExpired();
+  }
+  return result;
+};
 
 /**
  * Session API (dashboard): cookies included, strict-CORS backend families
@@ -9,7 +45,10 @@ import type { ApiSuccess, Paginated } from "@/shared/types/api";
  */
 export const baseApi = createApi({
   reducerPath: "api",
-  baseQuery: fetchBaseQuery({ baseUrl: env.apiUrl, credentials: "include" }),
+  baseQuery: sessionBaseQuery,
+  // Recover queries that failed while offline. (Focus refetch is left off: it would
+  // refetch every open list each time the tab regains focus.)
+  refetchOnReconnect: true,
   tagTypes: [
     "Session",
     "Profile",
@@ -24,6 +63,7 @@ export const baseApi = createApi({
     "LeadBoard",
     "PlatformTenant",
     "PlatformDashboard",
+    "AuditEvent",
   ],
   endpoints: () => ({}),
 });

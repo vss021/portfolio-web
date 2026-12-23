@@ -11,7 +11,8 @@ const TENANT_BADGE: Record<TenantStatus, BadgeVariant> = {
   provisioning: "info",
   active: "success",
   suspended: "warning",
-  offboarding: "violet",
+  // Heading to removal: red, not the brand-looking violet it used to be.
+  offboarding: "danger",
   archived: "muted",
 };
 

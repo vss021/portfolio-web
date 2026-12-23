@@ -75,7 +75,7 @@ export const ProjectGallery = ({ images, title }: { images: { url: string }[]; t
         </div>
       )}
 
-      <div className="group relative min-w-0 flex-1 overflow-hidden rounded-lg border bg-muted">
+      <div className="group relative min-w-0 flex-1 overflow-hidden rounded-surface border bg-muted">
         <button
           type="button"
           onClick={() => setZoomed(true)}
@@ -85,12 +85,12 @@ export const ProjectGallery = ({ images, title }: { images: { url: string }[]; t
           <img
             key={current.url}
             src={current.url}
-            alt={`${title}, image ${index + 1} of ${count}`}
-            className="aspect-[4/3] w-full object-cover duration-500 animate-in fade-in"
+            alt={count > 1 ? `${title}, image ${index + 1} of ${count}` : `${title}, screenshot`}
+            className="aspect-[16/10] w-full object-cover object-left-top duration-200 animate-in fade-in"
           />
         </button>
         <span className="pointer-events-none absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-background/80 px-3 py-1 text-xs font-medium opacity-0 backdrop-blur transition-opacity group-hover:opacity-100">
-          <Expand className="h-3.5 w-3.5" /> {index + 1} / {count}
+          <Expand className="h-3.5 w-3.5" /> {count > 1 ? `${index + 1} / ${count}` : "Enlarge"}
         </span>
         {count > 1 && <NavButtons onPrev={() => go(-1)} onNext={() => go(1)} />}
       </div>
@@ -103,14 +103,16 @@ export const ProjectGallery = ({ images, title }: { images: { url: string }[]; t
           <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-black/90">
             <img
               src={current.url}
-              alt={`${title}, image ${index + 1} of ${count}`}
+              alt={count > 1 ? `${title}, image ${index + 1} of ${count}` : `${title}, screenshot`}
               className="max-h-[75vh] w-auto object-contain"
             />
             {count > 1 && <NavButtons onPrev={() => go(-1)} onNext={() => go(1)} />}
           </div>
-          <p className="text-center text-sm text-muted-foreground">
-            {index + 1} / {count}
-          </p>
+          {count > 1 && (
+            <p className="text-center text-sm text-muted-foreground">
+              {index + 1} / {count}
+            </p>
+          )}
         </DialogContent>
       </Dialog>
     </div>

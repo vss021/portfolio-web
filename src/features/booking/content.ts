@@ -12,7 +12,7 @@ export const BENEFITS: { icon: LucideIcon; title: string; text: string }[] = [
   {
     icon: PenLine,
     title: "Edit everything yourself",
-    text: "Update projects and skills from a simple dashboard. No code, no redeploys.",
+    text: "Update projects and skills from a simple dashboard. Changes show on your site within a minute.",
   },
   {
     icon: FolderKanban,
@@ -27,6 +27,6 @@ export const NEXT_STEPS = [
   { title: "A short demo", text: "We email you a time and a meeting link. About 30 minutes." },
   {
     title: "Your workspace is ready",
-    text: "Your sign-in details arrive by email, and you start publishing.",
+    text: "You accept the emailed invitation, choose a password and start publishing.",
   },
 ];

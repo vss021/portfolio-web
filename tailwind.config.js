@@ -14,8 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        /** Public site only: code, API responses and tech stacks. */
+        sans: ["IBM Plex Sans", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        /** Code, keys, IDs and API responses. */
         code: ["IBM Plex Mono", "ui-monospace", "Cascadia Mono", "Consolas", "monospace"],
       },
       colors: {
@@ -52,6 +52,14 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        /* Status colours: badges, alerts, banners, dots. Use the -subtle shade for fills. */
+        success: { DEFAULT: "hsl(var(--success))", subtle: "hsl(var(--success-subtle))" },
+        warning: { DEFAULT: "hsl(var(--warning))", subtle: "hsl(var(--warning-subtle))" },
+        info: { DEFAULT: "hsl(var(--info))", subtle: "hsl(var(--info-subtle))" },
+        progress: { DEFAULT: "hsl(var(--progress))", subtle: "hsl(var(--progress-subtle))" },
+        danger: { DEFAULT: "hsl(var(--destructive))", subtle: "hsl(var(--danger-subtle))" },
+        /** Status colour ("Live", "200 OK"), kept apart from the accent, which means "action". */
+        ok: "hsl(var(--ok))",
         chart: {
           1: "hsl(var(--chart-1))",
           2: "hsl(var(--chart-2))",
@@ -64,6 +72,8 @@ export default {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+        /** Public site: panels and images (controls use --radius). */
+        surface: "10px",
       },
       keyframes: {
         "accordion-down": {

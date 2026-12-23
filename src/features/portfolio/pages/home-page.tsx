@@ -1,21 +1,31 @@
-import { useEffect } from "react";
-
 import { EmptyState } from "@/shared/components/states";
 import { env } from "@/shared/config/env";
 
 import { useProfileQuery } from "../api";
+import { useDocumentMeta, useSiteSections } from "../lib/site-profile";
 import { AboutSection } from "../sections/about-section";
 import { ContactSection } from "../sections/contact-section";
-import { CodingSection, ProjectsSection, SkillsSection, TimelineSection } from "../sections/content-sections";
+import { ProjectsSection, TimelineSection } from "../sections/content-sections";
 import { HeroSection } from "../sections/hero-section";
 
-/** "/": the tenant's public portfolio, identified by VITE_PUBLIC_PORTFOLIO_KEY. */
-export const HomePage = () => {
-  const { data: profile, isLoading } = useProfileQuery(undefined, { skip: !env.portfolioKey });
+/** "01 / Work": numbered from what's actually on the page, so the sequence never skips. */
+const eyebrows = (names: string[]) =>
+  Object.fromEntries(names.map((name, i) => [name, `${String(i + 1).padStart(2, "0")} / ${name}`]));
 
-  useEffect(() => {
-    if (profile?.fullName) document.title = `${profile.fullName} · Portfolio`;
-  }, [profile?.fullName]);
+/**
+ * "/": the tenant's public portfolio, identified by VITE_PUBLIC_PORTFOLIO_KEY.
+ * Order follows what a recruiter checks: who → what I've built → where →
+ * how I work → contact.
+ */
+export const HomePage = () => {
+  const {
+    data: profile,
+    isLoading,
+    isError,
+    refetch,
+  } = useProfileQuery(undefined, { skip: !env.portfolioKey });
+  const sections = useSiteSections();
+  useDocumentMeta(profile);
 
   if (!env.portfolioKey) {
     return (
@@ -27,16 +37,24 @@ export const HomePage = () => {
     );
   }
 
-  // Sections own their spacing and width; a single top rule separates them. Tools render inside Skills.
+  // Without a profile there is no portfolio to show: one clear message instead of empty sections.
+  if (!isLoading && (isError || !profile)) {
+    return <HeroSection profile={undefined} loading={false} error onRetry={() => void refetch()} />;
+  }
+
+  const n = eyebrows(
+    [sections.projects && "Work", sections.experience && "Experience", "About", "Contact"].filter(
+      (s): s is string => Boolean(s),
+    ),
+  );
+
   return (
     <>
       <HeroSection profile={profile} loading={isLoading} />
-      <AboutSection profile={profile} />
-      <TimelineSection />
-      <ProjectsSection />
-      <SkillsSection />
-      <CodingSection />
-      <ContactSection profile={profile} />
+      {sections.projects && <ProjectsSection eyebrow={n.Work} />}
+      {sections.experience && <TimelineSection eyebrow={n.Experience} />}
+      <AboutSection profile={profile} eyebrow={n.About} />
+      <ContactSection profile={profile} eyebrow={n.Contact} />
     </>
   );
 };

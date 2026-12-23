@@ -12,11 +12,9 @@ import { BENEFITS } from "./content";
 /** Outcome-focused intro (left column on desktop). */
 const Pitch = () => (
   <div className="space-y-5">
-    <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">
-      Your portfolio starts here
-    </p>
+    <p className="text-sm font-medium text-primary">Your portfolio starts here</p>
     <h1 className="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
-      Your work deserves a <span className="underline-gradient">better home</span>.
+      Your work deserves a better home.
     </h1>
     <p className="max-w-md text-lg text-muted-foreground">
       Request a portfolio workspace and bring your projects, skills and experience together in one place.
@@ -29,7 +27,7 @@ const Benefits = () => (
     {BENEFITS.map(({ icon: Icon, title, text }) => (
       <li key={title} className="flex gap-3.5">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-card text-primary">
-          <Icon className="h-4 w-4" />
+          <Icon aria-hidden className="h-4 w-4" />
         </span>
         <div>
           <p className="text-sm font-medium">{title}</p>
@@ -40,23 +38,15 @@ const Benefits = () => (
   </ul>
 );
 
-/** Glowing surface shared by the form and the success state (reference: soft panel glow). */
+/** Plain surface shared by the form and the success state. */
 const Panel = ({ children }: { children: React.ReactNode }) => (
-  <div className="relative">
-    <div
-      aria-hidden
-      className="absolute -inset-px -z-10 rounded-2xl bg-gradient-to-b from-primary/40 via-primary/10 to-transparent opacity-70 blur-xl"
-    />
-    <div className="rounded-2xl border bg-card/80 p-6 shadow-2xl shadow-black/20 backdrop-blur sm:p-8">
-      {children}
-    </div>
-  </div>
+  <div className="rounded-lg border bg-card p-6 sm:p-8">{children}</div>
 );
 
 const Success = ({ values, onReset }: { values: BookingValues; onReset: () => void }) => (
   <div className="space-y-6">
     <div className="space-y-3">
-      <CheckCircle2 className="h-10 w-10 text-emerald-500" />
+      <CheckCircle2 aria-hidden className="h-10 w-10 text-emerald-600 dark:text-emerald-400" />
       <h2 className="text-2xl font-semibold tracking-tight">Request received</h2>
       <p className="text-muted-foreground">
         Thanks, {values.name.split(" ")[0]}. We&apos;ll contact you at{" "}
@@ -66,10 +56,7 @@ const Success = ({ values, onReset }: { values: BookingValues; onReset: () => vo
     </div>
     <NextSteps completed={1} />
     <div className="flex flex-wrap gap-3 border-t pt-6">
-      <Button asChild>
-        <Link to="/">Back to portfolio</Link>
-      </Button>
-      <Button variant="ghost" onClick={onReset}>
+      <Button variant="outline" onClick={onReset}>
         Submit another request
       </Button>
     </div>
@@ -91,13 +78,7 @@ export const BookingPage = () => {
   }, []);
 
   return (
-    <div className="relative isolate overflow-hidden">
-      <div aria-hidden className="bg-grid absolute inset-0 -z-10" />
-      <div
-        aria-hidden
-        className="absolute left-1/2 top-24 -z-10 h-[480px] w-[900px] max-w-full -translate-x-1/2 rounded-full bg-primary/10 blur-3xl"
-      />
-
+    <div>
       <Container className="grid max-w-6xl items-start gap-10 py-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:py-24">
         {/* Left: outcome + proof. On mobile the form follows the headline directly. */}
         <div className="space-y-10 lg:sticky lg:top-28">

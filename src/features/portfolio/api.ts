@@ -17,6 +17,9 @@ export interface PublicProfile {
   facebookURL?: string;
   contactEmail?: string;
   phone?: string;
+  seo?: { title?: string; description?: string };
+  /** False when the owner turned the contact form off (the API then refuses messages). */
+  contactFormEnabled?: boolean;
 }
 
 export interface PublicProject {
@@ -70,6 +73,8 @@ export interface ContactInput {
   senderEmail?: string;
   subject: string;
   message: string;
+  /** Honeypot: hidden from people, so always empty unless a bot fills it. */
+  website: string;
 }
 
 const list = { limit: 100 };

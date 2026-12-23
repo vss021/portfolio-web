@@ -29,6 +29,8 @@ import {
   useUpdateProjectMutation,
 } from "../api";
 import { GalleryField } from "../components/gallery-field";
+import { ReadOnlyNote } from "../components/workspace-access";
+import { useWorkspaceAccess } from "../hooks/use-workspace-access";
 
 const httpUrl = z.url({ protocol: /^https?$/, error: "Enter a full http(s) URL." });
 
@@ -70,6 +72,7 @@ const toValues = (p: Project): Values => ({
 
 /** Create (`/dashboard/projects/new`) or edit (`/dashboard/projects/:id`) a project. */
 export const ProjectEditorPage = () => {
+  const { writable } = useWorkspaceAccess();
   const { id } = useParams();
   const isNew = !id || id === "new";
   const navigate = useNavigate();
@@ -179,23 +182,26 @@ export const ProjectEditorPage = () => {
         title={isNew ? "New project" : (existing.data?.title ?? "Edit project")}
         description={!isNew && existing.data ? `Public URL: /project/${existing.data.slug}` : undefined}
         actions={
-          <EditActions
-            editing={mode.editing}
-            dirty={dirty}
-            saving={
-              createState.isLoading ||
-              updateState.isLoading ||
-              addImagesState.isLoading ||
-              removeImageState.isLoading
-            }
-            onEdit={mode.edit}
-            onCancel={mode.cancel}
-            editLabel="Edit project"
-            saveLabel={isNew ? "Create project" : "Save changes"}
-            alwaysShowSave={isNew}
-          />
+          writable && (
+            <EditActions
+              editing={mode.editing}
+              dirty={dirty}
+              saving={
+                createState.isLoading ||
+                updateState.isLoading ||
+                addImagesState.isLoading ||
+                removeImageState.isLoading
+              }
+              onEdit={mode.edit}
+              onCancel={mode.cancel}
+              editLabel="Edit project"
+              saveLabel={isNew ? "Create project" : "Save changes"}
+              alwaysShowSave={isNew}
+            />
+          )
         }
       />
+      <ReadOnlyNote />
 
       <EditableFieldset editing={mode.editing} className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <Card>
