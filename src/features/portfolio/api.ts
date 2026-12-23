@@ -32,7 +32,10 @@ export interface PublicProject {
   technologies: string;
   stack: string;
   deployed: "Yes" | "No";
+  /** The cover. */
   projectBanner?: MediaFile;
+  /** More banner images shown after the cover. */
+  banners?: { url: string }[];
   gallery?: { url: string }[];
 }
 

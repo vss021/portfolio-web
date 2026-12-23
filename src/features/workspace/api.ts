@@ -23,7 +23,10 @@ export interface Project extends ContentBase {
   technologies: string;
   stack: string;
   deployed: "Yes" | "No";
+  /** The cover: first banner slide, and the image used on cards and lists. */
   projectBanner: MediaFile;
+  /** More banner images after the cover (max MAX_BANNER_IMAGES). */
+  banners?: GalleryImage[];
   /** Extra images besides the banner (max MAX_GALLERY_IMAGES). */
   gallery?: GalleryImage[];
 }
@@ -33,8 +36,9 @@ export interface GalleryImage {
   url: string;
 }
 
-/** Mirrors the backend limit (projects/project.model.ts). */
+/** Mirrors the backend limits (projects/project.model.ts). */
 export const MAX_GALLERY_IMAGES = 12;
+export const MAX_BANNER_IMAGES = 5;
 
 export interface Skill extends ContentBase {
   title: string;
@@ -311,6 +315,30 @@ export const workspaceApi = baseApi.injectEndpoints({
       transformResponse: unwrap<Project>,
       invalidatesTags: ["Project"],
     }),
+    /** Extra banner images after the cover (multipart field "banners"); all-or-nothing. */
+    addProjectBanners: build.mutation<Project, { id: string; files: File[] }>({
+      query: ({ id, files }) => {
+        const body = new FormData();
+        for (const file of files) body.append("banners", file);
+        return { url: `/client/projects/${id}/banners`, method: "POST", body };
+      },
+      transformResponse: unwrap<Project>,
+      invalidatesTags: ["Project"],
+    }),
+    removeProjectBanner: build.mutation<Project, { id: string; imageId: string }>({
+      query: ({ id, imageId }) => ({ url: `/client/projects/${id}/banners/${imageId}`, method: "DELETE" }),
+      transformResponse: unwrap<Project>,
+      invalidatesTags: ["Project"],
+    }),
+    /** Swaps an extra banner with the current cover. */
+    setProjectCover: build.mutation<Project, { id: string; imageId: string }>({
+      query: ({ id, imageId }) => ({
+        url: `/client/projects/${id}/banners/${imageId}/cover`,
+        method: "POST",
+      }),
+      transformResponse: unwrap<Project>,
+      invalidatesTags: ["Project"],
+    }),
     deleteProject: build.mutation<void, string>({
       query: (id) => ({ url: `/client/projects/${id}`, method: "DELETE" }),
       invalidatesTags: ["Project"],
@@ -431,6 +459,9 @@ export const {
   useUpdateProjectMutation,
   useAddProjectImagesMutation,
   useRemoveProjectImageMutation,
+  useAddProjectBannersMutation,
+  useRemoveProjectBannerMutation,
+  useSetProjectCoverMutation,
   useDeleteProjectMutation,
   useSkillsQuery,
   useCreateSkillMutation,

@@ -78,9 +78,10 @@ export const ProjectPage = () => {
   }
 
   const technologies = splitList(project.technologies);
-  // The banner leads the gallery, so every uploaded image is browsable in one place.
+  // Cover first, then the extra banners, then the gallery: one browsable slideshow.
   const images = [
     ...(project.projectBanner?.url ? [{ url: project.projectBanner.url }] : []),
+    ...(project.banners ?? []),
     ...(project.gallery ?? []),
   ];
   // The first paragraph (or line) is the lead under the title; the rest is "About this project".

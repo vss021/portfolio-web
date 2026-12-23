@@ -21,11 +21,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/shared/ui/textarea";
 
 import {
+  MAX_BANNER_IMAGES,
   type Project,
+  useAddProjectBannersMutation,
   useAddProjectImagesMutation,
   useCreateProjectMutation,
   useProjectQuery,
+  useRemoveProjectBannerMutation,
   useRemoveProjectImageMutation,
+  useSetProjectCoverMutation,
   useUpdateProjectMutation,
 } from "../api";
 import { GalleryField } from "../components/gallery-field";
@@ -86,6 +90,13 @@ export const ProjectEditorPage = () => {
   const [removedImageIds, setRemovedImageIds] = useState<string[]>([]);
   const [addImages, addImagesState] = useAddProjectImagesMutation();
   const [removeImage, removeImageState] = useRemoveProjectImageMutation();
+  // Extra banners (after the cover) and the cover choice are held until Save too.
+  const [newBanners, setNewBanners] = useState<File[]>([]);
+  const [removedBannerIds, setRemovedBannerIds] = useState<string[]>([]);
+  const [coverId, setCoverId] = useState<string>();
+  const [addBanners, addBannersState] = useAddProjectBannersMutation();
+  const [removeBanner, removeBannerState] = useRemoveProjectBannerMutation();
+  const [setCover, setCoverState] = useSetProjectCoverMutation();
 
   const {
     register,
@@ -100,18 +111,31 @@ export const ProjectEditorPage = () => {
     if (existing.data) reset(toValues(existing.data));
   }, [existing.data, reset]);
 
-  const dirty = isDirty || !!banner || newImages.length > 0 || removedImageIds.length > 0;
+  const dirty =
+    isDirty ||
+    !!banner ||
+    newImages.length > 0 ||
+    removedImageIds.length > 0 ||
+    newBanners.length > 0 ||
+    removedBannerIds.length > 0 ||
+    !!coverId;
+  const resetMedia = useCallback(() => {
+    setBanner(null);
+    setNewImages([]);
+    setRemovedImageIds([]);
+    setNewBanners([]);
+    setRemovedBannerIds([]);
+    setCoverId(undefined);
+  }, []);
   const discard = useCallback(() => {
     if (isNew) {
       navigate("/dashboard/projects");
       return;
     }
     if (existing.data) reset(toValues(existing.data));
-    setBanner(null);
     setBannerError(undefined);
-    setNewImages([]);
-    setRemovedImageIds([]);
-  }, [isNew, navigate, existing.data, reset]);
+    resetMedia();
+  }, [isNew, navigate, existing.data, reset, resetMedia]);
   // New projects are a create form (always editable); existing ones open read-only.
   const mode = useEditMode({ dirty, onDiscard: discard, startEditing: isNew });
 
@@ -139,22 +163,27 @@ export const ProjectEditorPage = () => {
       const body = banner ? toFormData(values, { projectBanner: banner }) : values;
       const saved = isNew ? await create(body).unwrap() : await update({ id, body }).unwrap();
 
-      // Then the gallery: removals first (frees room), then one upload for every new image.
-      let galleryError: string | undefined;
+      // Then banners and gallery: removals first (frees room), then one upload per list,
+      // then the cover swap (only between saved images).
+      let mediaError: string | undefined;
       try {
-        for (const imageId of removedImageIds) await removeImage({ id: saved._id, imageId }).unwrap();
-        if (newImages.length) await addImages({ id: saved._id, files: newImages }).unwrap();
+        const projectId = saved._id;
+        for (const imageId of removedBannerIds) await removeBanner({ id: projectId, imageId }).unwrap();
+        if (newBanners.length) await addBanners({ id: projectId, files: newBanners }).unwrap();
+        if (coverId && !removedBannerIds.includes(coverId)) {
+          await setCover({ id: projectId, imageId: coverId }).unwrap();
+        }
+        for (const imageId of removedImageIds) await removeImage({ id: projectId, imageId }).unwrap();
+        if (newImages.length) await addImages({ id: projectId, files: newImages }).unwrap();
       } catch (err) {
-        galleryError = getErrorMessage(err);
+        mediaError = getErrorMessage(err);
       }
 
       mode.done();
-      setBanner(null);
-      setNewImages([]);
-      setRemovedImageIds([]);
-      if (galleryError) {
+      resetMedia();
+      if (mediaError) {
         toast.error(
-          `${isNew ? "Project created" : "Project saved"}, but the gallery wasn't updated: ${galleryError}`,
+          `${isNew ? "Project created" : "Project saved"}, but some images weren't updated: ${mediaError}`,
         );
         if (isNew) navigate(`/dashboard/projects/${saved._id}`);
         return;
@@ -190,7 +219,10 @@ export const ProjectEditorPage = () => {
                 createState.isLoading ||
                 updateState.isLoading ||
                 addImagesState.isLoading ||
-                removeImageState.isLoading
+                removeImageState.isLoading ||
+                addBannersState.isLoading ||
+                removeBannerState.isLoading ||
+                setCoverState.isLoading
               }
               onEdit={mode.edit}
               onCancel={mode.cancel}
@@ -239,19 +271,6 @@ export const ProjectEditorPage = () => {
 
         <Card>
           <CardContent className="grid gap-4 pt-6">
-            <FileInput
-              label={isNew ? "Banner image *" : "Banner image"}
-              accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-              currentUrl={existing.data?.projectBanner.url}
-              value={banner}
-              onChange={(file) => {
-                setBanner(file);
-                setBannerError(undefined);
-              }}
-              error={bannerError}
-              hint="Up to 5 MB."
-              readOnly={!mode.editing}
-            />
             <Controller
               control={control}
               name="stack"
@@ -306,6 +325,53 @@ export const ProjectEditorPage = () => {
                 </FormField>
               )}
             />
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-base">Banner images</CardTitle>
+            <CardDescription>
+              The cover leads the project page and appears on cards and lists. Add up to {MAX_BANNER_IMAGES}{" "}
+              more banner images to show after it as a slideshow, and pick any of them as the cover.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <FileInput
+              label={isNew ? "Cover image *" : "Cover image"}
+              accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+              currentUrl={existing.data?.projectBanner.url}
+              value={banner}
+              onChange={(file) => {
+                setBanner(file);
+                setBannerError(undefined);
+              }}
+              error={bannerError}
+              hint="Up to 5 MB."
+              readOnly={!mode.editing}
+            />
+            <div className="grid content-start gap-2">
+              <p className="text-sm font-medium">More banner images</p>
+              <GalleryField
+                editing={mode.editing}
+                max={MAX_BANNER_IMAGES}
+                noun="banner image"
+                saved={(existing.data?.banners ?? []).filter(
+                  (image) => !removedBannerIds.includes(image._id),
+                )}
+                pending={newBanners}
+                onAdd={(files) => setNewBanners((current) => [...current, ...files])}
+                onRemovePending={(index) => setNewBanners((current) => current.filter((_, i) => i !== index))}
+                onRemoveSaved={(imageId) => {
+                  setRemovedBannerIds((current) => [...current, imageId]);
+                  setCoverId((current) => (current === imageId ? undefined : current));
+                }}
+                onMakeCover={(imageId) =>
+                  setCoverId((current) => (current === imageId ? undefined : imageId))
+                }
+                coverId={coverId}
+              />
+            </div>
           </CardContent>
         </Card>
 
