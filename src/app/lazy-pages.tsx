@@ -54,6 +54,10 @@ export const SiteConnectionPage = page(
   () => import("@/features/workspace/pages/site-connection-page"),
   "SiteConnectionPage",
 );
+export const IntegrationGuidePage = page(
+  () => import("@/features/workspace/pages/integration-guide-page"),
+  "IntegrationGuidePage",
+);
 export const ActivityPage = page(() => import("@/features/workspace/pages/activity-page"), "ActivityPage");
 
 export const ProfileSettingsPage = page(

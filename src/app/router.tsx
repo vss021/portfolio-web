@@ -14,6 +14,7 @@ import {
   CodingPlatformsPage,
   DashboardLayout,
   ForgotPasswordPage,
+  IntegrationGuidePage,
   InvitePage,
   LoginPage,
   MessagesPage,
@@ -145,6 +146,10 @@ export const router = createBrowserRouter(
         {
           element: <RequirePermission permission={P.TENANT_KEY_MANAGE_OWN} />,
           children: [{ path: "site-connection", element: <SiteConnectionPage /> }],
+        },
+        {
+          element: <RequirePermission permission={P.TENANT_KEY_READ} />,
+          children: [{ path: "integration", element: <IntegrationGuidePage /> }],
         },
         {
           element: <RequirePermission permission={P.AUDIT_READ_TENANT} />,

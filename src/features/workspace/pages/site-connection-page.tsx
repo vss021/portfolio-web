@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Copy, KeyRound, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, BookOpen, KeyRound, RefreshCw } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -12,10 +12,8 @@ import { DetailList, Panel, PanelEmpty, TableFrame } from "@/shared/components/p
 import { SecretRevealDialog } from "@/shared/components/secret-reveal-dialog";
 import { ErrorState, LoadingState } from "@/shared/components/states";
 import { TagInput } from "@/shared/components/tag-input";
-import { env } from "@/shared/config/env";
 import { unsavedChanges } from "@/shared/hooks/unsaved-changes";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
-import { copyToClipboard } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -43,26 +41,6 @@ const HISTORY_PREVIEW = 5;
 const masked = (keyId: string) => `pk_${keyId}_••••••••`;
 const stillValid = (k: TenantKeyMeta) =>
   k.status === "rotated" && !!k.expiresAt && new Date(k.expiresAt).getTime() > Date.now();
-
-/** The public API base your site calls (absolute, even when the dashboard uses a dev proxy path). */
-const publicApiBase = (): string => {
-  try {
-    return new URL(`${env.apiUrl}/public`, window.location.origin).href.replace(/\/$/, "");
-  } catch {
-    return `${env.apiUrl}/public`;
-  }
-};
-
-const PUBLIC_ENDPOINTS: [method: string, path: string, what: string][] = [
-  ["GET", "/portfolio/profile", "Name, titles, about, links, contact details you chose to show"],
-  ["GET", "/portfolio/projects", "Published projects, in your order"],
-  ["GET", "/portfolio/projects/:slug", "One project, with its gallery"],
-  ["GET", "/portfolio/skills", "Published skills"],
-  ["GET", "/portfolio/timelines", "Experience and education"],
-  ["GET", "/portfolio/software-applications", "Tools and technologies"],
-  ["GET", "/portfolio/coding-platforms", "Coding platform profiles"],
-  ["POST", "/contact-messages", "Sends a visitor’s message to your inbox"],
-];
 
 /** Accepts what people paste (a page URL, a trailing slash) and keeps only the origin. */
 const toOrigin = (value: string): string | null => {
@@ -270,115 +248,6 @@ const OriginsPanel = ({ k, writable }: { k: TenantKeyMeta; writable: boolean }) 
   );
 };
 
-/** Copyable code block (the snippet a developer pastes into the site). */
-const CodeBlock = ({ code, label }: { code: string; label: string }) => {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    if (await copyToClipboard(code)) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } else {
-      toast.error("Couldn’t copy. Select the text and copy it manually.");
-    }
-  };
-  return (
-    <div className="relative">
-      <pre
-        aria-label={label}
-        tabIndex={0}
-        className="overflow-x-auto rounded-md border bg-muted/50 p-3 pr-12 font-code text-xs leading-relaxed"
-      >
-        <code>{code}</code>
-      </pre>
-      <Button
-        size="icon"
-        variant="ghost"
-        className="absolute right-1.5 top-1.5"
-        aria-label={copied ? "Copied" : `Copy ${label}`}
-        onClick={() => void copy()}
-      >
-        {copied ? <Check /> : <Copy />}
-      </Button>
-    </div>
-  );
-};
-
-/** For the developer who builds the site: where to call, with what, and what comes back. */
-const IntegrationPanel = () => {
-  const base = publicApiBase();
-  const snippet = `const API = "${base}";
-
-export async function getPortfolio(path) {
-  const res = await fetch(\`\${API}\${path}\`, {
-    headers: { "X-Portfolio-Key": import.meta.env.${ENV_NAME} },
-  });
-  if (!res.ok) throw new Error(\`Portfolio API: \${res.status}\`);
-  const { data } = await res.json();
-  return data;
-}
-
-// e.g. const projects = await getPortfolio("/portfolio/projects");`;
-
-  return (
-    <Panel
-      title="Integrate your site"
-      description="For whoever builds your site. Every request sends your key in the X-Portfolio-Key header."
-    >
-      <div className="grid gap-5">
-        <DetailList
-          items={[
-            { label: "API base URL", value: <code className="break-all font-code text-xs">{base}</code> },
-            { label: "Header", value: <code className="font-code text-xs">X-Portfolio-Key: pk_…</code> },
-            {
-              label: "Responses",
-              value: (
-                <span className="text-sm">
-                  JSON as <code className="font-code text-xs">{"{ data }"}</code>; lists also include{" "}
-                  <code className="font-code text-xs">meta</code> (page, total).
-                </span>
-              ),
-            },
-          ]}
-        />
-        <TableFrame>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-16">Method</TableHead>
-                <TableHead>Path</TableHead>
-                <TableHead className="hidden md:table-cell">Returns</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {PUBLIC_ENDPOINTS.map(([method, path, what]) => (
-                <TableRow key={`${method} ${path}`}>
-                  <TableCell>
-                    <Badge variant={method === "GET" ? "muted" : "info"}>{method}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <code className="break-all font-code text-xs">{path}</code>
-                  </TableCell>
-                  <TableCell className="hidden text-muted-foreground md:table-cell">{what}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableFrame>
-        <CodeBlock label="fetch example" code={snippet} />
-        <p className="flex gap-2 text-sm text-muted-foreground">
-          <ShieldCheck aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>
-            This key is public by design: anyone can read it in your site’s code. It can only read what you’ve
-            published and send you messages. <strong className="font-medium">Allowed sites</strong> stop other
-            websites from using it in browsers; scripts outside a browser aren’t restricted, so never publish
-            anything private.
-          </span>
-        </p>
-      </div>
-    </Panel>
-  );
-};
-
 /** Client Admin: the publishable key their portfolio site uses, with rotation and origin limits. */
 export const SiteConnectionPage = () => {
   const { writable, status } = useWorkspaceAccess();
@@ -486,9 +355,20 @@ export const SiteConnectionPage = () => {
           <li>Rebuild and redeploy with the build cache cleared, so the new value is used.</li>
           <li>Open your site. “Last used by your site” above updates within a few minutes once it works.</li>
         </ol>
+        <p className="mt-4 flex gap-2 border-t pt-4 text-sm text-muted-foreground">
+          <BookOpen aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Building the site yourself? The{" "}
+            <Link
+              to="/dashboard/integration"
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              integration guide
+            </Link>{" "}
+            has code examples, every field your site can read, and fixes for common errors.
+          </span>
+        </p>
       </Panel>
-
-      <IntegrationPanel />
 
       <section aria-labelledby="key-history" className="grid gap-3">
         <h2 id="key-history" className="font-semibold">

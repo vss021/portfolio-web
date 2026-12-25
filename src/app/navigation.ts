@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Briefcase,
   Building2,
   Clock,
@@ -109,6 +110,12 @@ export const NAVIGATION: NavSection[] = [
         label: "Site connection",
         icon: KeyRound,
         permission: PERMISSIONS.TENANT_KEY_MANAGE_OWN,
+      },
+      {
+        to: "/dashboard/integration",
+        label: "Integration guide",
+        icon: BookOpen,
+        permission: PERMISSIONS.TENANT_KEY_READ,
       },
       {
         to: "/dashboard/activity",

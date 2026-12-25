@@ -11,7 +11,7 @@ One app serves three audiences:
 | `/login`, `/password/*` | Everyone with an account                                       | –              | `/auth/*`                                                 |
 | `/dashboard/*`          | **Client Admin** (own portfolio) or **Super Admin** (platform) | session cookie | `/client/*` or `/admin/*`                                 |
 
-`/dashboard` is a single shell: the sidebar, the landing page and every route are chosen by the **permissions** returned from `/auth/me`. A Super Admin sees _Platform → Overview, Onboarding, Tenants_; a Client Admin sees _Portfolio → Overview, Profile, Projects, Skills, Timeline, Tools, Messages_. Both see _Settings → My profile, Panel_. The API enforces the same permissions independently; hiding UI is never the security boundary.
+`/dashboard` is a single shell: the sidebar, the landing page and every route are chosen by the **permissions** returned from `/auth/me`. A Super Admin sees _Platform → Overview, Onboarding, Tenants_; a Client Admin sees _Portfolio → Overview, Profile, Projects, Skills, Timeline, Tools, Messages, Site connection, Integration guide_. Both see _Settings → My profile, Panel_. The API enforces the same permissions independently; hiding UI is never the security boundary.
 
 ## Folder structure
 
@@ -31,7 +31,8 @@ src/
 │   ├── auth/                Session (`useSession`, `can()`), login, password pages
 │   ├── portfolio/           Public site: sections, project page, footer, `config/personal.ts`
 │   ├── booking/             `/booking` demo request form
-│   ├── workspace/           Client Admin: overview, profile, projects, skills, timeline, tools, messages
+│   ├── workspace/           Client Admin: overview, profile, projects, skills, timeline, tools, messages,
+│   │                        site connection, integration guide
 │   ├── platform/            Super Admin: overview, onboarding (kanban + table + drawer), tenants
 │   ├── preferences/         Applies and saves panel preferences (provider used by the dashboard shell)
 │   └── settings/            Both roles: My profile (details, email, password) and Panel settings pages
@@ -177,6 +178,12 @@ Every "details" view uses `shared/components/detail-panel.tsx`:
   - Save persists only the changed keys. Discard, or leaving the page, reverts.
   - The header's sidebar toggle and the user menu's theme toggle save immediately (optimistic cache update, rolled back on error).
 - **Code splitting**: `features/preferences` is separate from `features/settings`, so the shell loads only the small provider and the settings pages stay lazy.
+
+## Integration guide (Client Admin)
+
+`/dashboard/integration` explains how to build a site on the public API. The page only lays out what `features/workspace/integration/guide-content.ts` says: endpoints, fields, example responses, errors and code examples.
+
+That file mirrors the backend. When a public field, limit, error code or cache time changes there, update it in the same change. Keys are created and rotated on Site connection only; the guide never shows one.
 
 ## Adding a page
 
