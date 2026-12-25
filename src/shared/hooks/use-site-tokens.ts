@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 
+import { syncThemeColor } from "@/shared/lib/theme-color";
+
 import { useThemeScope } from "./use-theme";
 
 /**
@@ -12,7 +14,12 @@ import { useThemeScope } from "./use-theme";
 export const useSiteTokens = (): void => {
   useThemeScope("site");
   useEffect(() => {
-    document.documentElement.classList.add("site");
-    return () => document.documentElement.classList.remove("site");
+    const { classList } = document.documentElement;
+    classList.add("site");
+    syncThemeColor();
+    return () => {
+      classList.remove("site");
+      syncThemeColor();
+    };
   }, []);
 };

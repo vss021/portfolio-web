@@ -87,5 +87,11 @@ export const supportedTimeZones = (): string[] => {
   }
 };
 
-/** "1 project" / "12 projects". */
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const numberFormat = new Intl.NumberFormat();
+
+/** "1,234", with the separators of the browser's language. */
+export const formatNumber = (n: number): string => numberFormat.format(n);
+
+/** "1 project" / "1,200 projects". */
+export const plural = (n: number, one: string, many = `${one}s`) =>
+  `${formatNumber(n)} ${n === 1 ? one : many}`;

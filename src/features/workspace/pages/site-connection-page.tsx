@@ -61,7 +61,7 @@ const PUBLIC_ENDPOINTS: [method: string, path: string, what: string][] = [
   ["GET", "/portfolio/timelines", "Experience and education"],
   ["GET", "/portfolio/software-applications", "Tools and technologies"],
   ["GET", "/portfolio/coding-platforms", "Coding platform profiles"],
-  ["POST", "/contact-messages", "Sends a visitor's message to your inbox"],
+  ["POST", "/contact-messages", "Sends a visitor’s message to your inbox"],
 ];
 
 /** Accepts what people paste (a page URL, a trailing slash) and keeps only the origin. */
@@ -242,8 +242,8 @@ const OriginsPanel = ({ k, writable }: { k: TenantKeyMeta; writable: boolean }) 
               aria-hidden
               className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
             />
-            Any website can use this key right now. Add your site&apos;s address so other sites&apos; visitors
-            can&apos;t load your content or send messages through it.
+            Any website can use this key right now. Add your site’s address so other sites’ visitors can’t
+            load your content or send messages through it.
           </p>
         )}
         <p className="text-xs text-muted-foreground">
@@ -278,7 +278,7 @@ const CodeBlock = ({ code, label }: { code: string; label: string }) => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } else {
-      toast.error("Couldn't copy. Select the text and copy it manually.");
+      toast.error("Couldn’t copy. Select the text and copy it manually.");
     }
   };
   return (
@@ -368,10 +368,10 @@ export async function getPortfolio(path) {
         <p className="flex gap-2 text-sm text-muted-foreground">
           <ShieldCheck aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            This key is public by design: anyone can read it in your site&apos;s code. It can only read what
-            you&apos;ve published and send you messages.{" "}
-            <strong className="font-medium">Allowed sites</strong> stop other websites from using it in
-            browsers; scripts outside a browser aren&apos;t restricted, so never publish anything private.
+            This key is public by design: anyone can read it in your site’s code. It can only read what you’ve
+            published and send you messages. <strong className="font-medium">Allowed sites</strong> stop other
+            websites from using it in browsers; scripts outside a browser aren’t restricted, so never publish
+            anything private.
           </span>
         </p>
       </div>
@@ -469,7 +469,7 @@ export const SiteConnectionPage = () => {
             </div>
           ) : (
             <PanelEmpty>
-              No active key, so your site can&apos;t load your content. Create one to connect it.
+              No active key, so your site can’t load your content. Create one to connect it.
             </PanelEmpty>
           )}
         </Panel>
@@ -480,14 +480,11 @@ export const SiteConnectionPage = () => {
       <Panel title="Connect your site" description="Do this once, and again after each rotation.">
         <ol className="grid list-decimal gap-3 pl-5 text-sm marker:text-muted-foreground">
           <li>
-            On your site&apos;s host, set the environment variable{" "}
+            On your site’s host, set the environment variable{" "}
             <code className="rounded bg-muted px-1.5 py-0.5 font-code text-xs">{ENV_NAME}</code> to your key.
           </li>
           <li>Rebuild and redeploy with the build cache cleared, so the new value is used.</li>
-          <li>
-            Open your site. &ldquo;Last used by your site&rdquo; above updates within a few minutes once it
-            works.
-          </li>
+          <li>Open your site. “Last used by your site” above updates within a few minutes once it works.</li>
         </ol>
       </Panel>
 

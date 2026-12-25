@@ -177,7 +177,7 @@ export const DemoDialog = ({ lead, action, onClose }: DemoDialogProps) => {
               </FormField>
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
-                  label="Prospect's time zone"
+                  label="Prospect’s time zone"
                   htmlFor="demo-timezone"
                   hint="Used in the email to the prospect."
                   error={fieldErrors.timezone}

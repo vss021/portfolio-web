@@ -119,7 +119,7 @@ export const MessagesPage = () => {
     try {
       await markRead({ id: message._id, isRead }).unwrap();
     } catch (err) {
-      toast.error(`Couldn't mark the message as ${isRead ? "read" : "unread"}. ${getErrorMessage(err)}`);
+      toast.error(`Couldn’t mark the message as ${isRead ? "read" : "unread"}. ${getErrorMessage(err)}`);
     }
   };
 
@@ -186,8 +186,8 @@ export const MessagesPage = () => {
             q
               ? "Try another word, or clear the search."
               : filter === "unread"
-                ? "You've read everything. Switch to All to see past messages."
-                : "Messages from your portfolio's contact form appear here."
+                ? "You’ve read everything. Switch to All to see past messages."
+                : "Messages from your portfolio’s contact form appear here."
           }
           action={
             filtered && (
@@ -259,7 +259,7 @@ export const MessagesPage = () => {
                           </a>
                         </Button>
                       ) : (
-                        <span>No email given, so there&apos;s no way to reply.</span>
+                        <span>No email given, so there’s no way to reply.</span>
                       )}
                       {writable && (
                         <>
@@ -293,7 +293,7 @@ export const MessagesPage = () => {
         onOpenChange={(o) => !o && setDeleting(undefined)}
         title="Delete this message?"
         description={
-          deleting ? `"${deleting.subject}" from ${deleting.senderName} will be removed permanently.` : ""
+          deleting ? `“${deleting.subject}” from ${deleting.senderName} will be removed permanently.` : ""
         }
         confirmLabel="Delete"
         destructive

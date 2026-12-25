@@ -164,7 +164,7 @@ export const TenantDrawer = ({ tenantId, onClose, onChangeStatus, onRotateKey }:
           >
             {!activeKey && (
               <p className="rounded-md border border-warning/40 bg-warning-subtle p-3 text-sm">
-                No active key: the client&apos;s site can&apos;t load content until a key is issued.
+                No active key: the client’s site can’t load content until a key is issued.
               </p>
             )}
             {keys.length === 0 ? (

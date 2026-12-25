@@ -34,7 +34,7 @@ const ACTION_LABELS: Record<string, string> = {
   "project.image_removed": "Removed a project image",
   "project.banners_added": "Added project banner images",
   "project.banner_removed": "Removed a project banner image",
-  "project.cover_changed": "Changed a project's cover image",
+  "project.cover_changed": "Changed a project’s cover image",
   "message.deleted": "Deleted a message",
   "message.marked_read": "Marked a message read",
   "message.marked_unread": "Marked a message unread",
@@ -134,7 +134,7 @@ export const ActivityPage = () => {
     <div className="grid gap-6">
       <PageHeader
         title="Activity"
-        description="A record of changes to your workspace: who did what, and when. It can't be edited."
+        description="A record of changes to your workspace: who did what, and when. It can’t be edited."
       />
       <FilterBar count={data && plural(data.meta.total, "event")}>
         <Select value={action} onValueChange={(v) => setFilter({ action: v === "all" ? undefined : v })}>

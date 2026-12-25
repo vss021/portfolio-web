@@ -44,7 +44,7 @@ export const OnboardingPage = () => {
   const copyBookingLink = async () => {
     const url = `${window.location.origin}/booking`;
     if (await copyToClipboard(url)) toast.success("Booking link copied");
-    else toast.error(`Couldn't copy the link. Copy it from here: ${url}`);
+    else toast.error(`Couldn’t copy the link. Copy it from here: ${url}`);
   };
 
   return (

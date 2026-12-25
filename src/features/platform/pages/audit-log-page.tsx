@@ -110,7 +110,7 @@ export const AuditLogPage = () => {
     <div className="grid gap-6">
       <PageHeader
         title="Audit log"
-        description="Security-relevant actions across the platform. Entries can't be edited or deleted."
+        description="Security-relevant actions across the platform. Entries can’t be edited or deleted."
       />
 
       <FilterBar count={data && plural(data.meta.total, "event")}>

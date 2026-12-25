@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect } from "react";
 
+import { formatNumber } from "@/shared/lib/format";
 import type { PaginationMeta } from "@/shared/types/api";
 import { Button } from "@/shared/ui/button";
 
@@ -28,7 +29,7 @@ export const PaginationBar = ({ meta, onPageChange }: PaginationBarProps) => {
   return (
     <div className="flex items-center justify-between gap-4 pt-2 text-sm text-muted-foreground">
       <span className="tabular-nums">
-        Showing {from}–{to} of {meta.total}
+        Showing {formatNumber(from)}–{formatNumber(to)} of {formatNumber(meta.total)}
       </span>
       <div className="flex gap-2">
         <Button

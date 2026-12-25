@@ -61,6 +61,10 @@ const ProjectRow = ({
           <img
             src={project.projectBanner.url}
             alt=""
+            width={64}
+            height={40}
+            loading="lazy"
+            decoding="async"
             className="h-10 w-16 shrink-0 rounded-md border bg-muted object-cover"
           />
           {/* A table cell grows to fit its text, so truncating needs a maximum width. */}

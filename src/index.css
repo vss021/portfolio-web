@@ -221,6 +221,11 @@
     @apply border-border;
   }
 
+  /* Dashboard: keep what is scrolled or tabbed to clear of the sticky top bar (3.5rem). */
+  html:not(.site) {
+    scroll-padding-top: 4.5rem;
+  }
+
   /*
    * Public pages only: in the dashboard, returning to a page's scroll position
    * must be instant.

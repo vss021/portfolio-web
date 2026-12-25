@@ -8,6 +8,7 @@ import {
   type ThemeContextValue,
   type ThemeScope,
 } from "@/shared/hooks/use-theme";
+import { syncThemeColor } from "@/shared/lib/theme-color";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
@@ -62,6 +63,7 @@ export const ThemeProvider = ({
     root.classList.remove("light", "dark");
     root.classList.add(resolvedTheme);
     root.style.colorScheme = resolvedTheme;
+    syncThemeColor();
     const frame = window.requestAnimationFrame(() => root.classList.remove("theme-switching"));
     return () => window.cancelAnimationFrame(frame);
   }, [resolvedTheme]);

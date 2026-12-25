@@ -15,7 +15,7 @@ import { getErrorMessage } from "@/shared/api/errors";
 import { PageHeader } from "@/shared/components/page-header";
 import { DetailList, Panel, PanelEmpty, PanelList, PanelRow } from "@/shared/components/panel";
 import { StatGrid, StatTile } from "@/shared/components/stat-grid";
-import { formatRelative } from "@/shared/lib/format";
+import { formatNumber, formatRelative, plural } from "@/shared/lib/format";
 import type { ContentStatus } from "@/shared/types/api";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -37,8 +37,7 @@ const countStatus = (list: { items: { status: ContentStatus }[]; meta: { total: 
   const published = list?.items.filter((i) => i.status === "published").length ?? 0;
   return { published, drafts: Math.max((list?.meta.total ?? 0) - published, 0) };
 };
-const draftHint = (drafts: number) =>
-  drafts > 0 ? `published · ${drafts} draft${drafts > 1 ? "s" : ""}` : "published";
+const draftHint = (drafts: number) => (drafts > 0 ? `published · ${plural(drafts, "draft")}` : "published");
 
 /** Nothing to show yet, and no error: the first load, or a retry after a failure. */
 const isPending = (query: { data?: unknown; isError: boolean }) => query.data === undefined && !query.isError;
@@ -84,7 +83,7 @@ export const WorkspaceOverviewPage = () => {
   // Derived next steps, so the overview says what to do rather than just reporting numbers.
   const todos: Todo[] = [
     unreadTotal > 0 && {
-      label: `Reply to ${unreadTotal} message${unreadTotal > 1 ? "s" : ""}`,
+      label: `Reply to ${plural(unreadTotal, "message")}`,
       detail: "Visitors are waiting on an answer.",
       to: "/dashboard/messages",
     },
@@ -98,7 +97,7 @@ export const WorkspaceOverviewPage = () => {
     profile.data &&
       !profile.data.avatar?.url && {
         label: "Add a profile photo",
-        detail: "Shown on your portfolio's intro.",
+        detail: "Shown on your portfolio’s intro.",
         to: "/dashboard/profile",
       },
     keys.data &&
@@ -123,10 +122,10 @@ export const WorkspaceOverviewPage = () => {
         title={`Welcome back, ${user?.fullName.split(" ")[0] ?? ""}`}
         description={
           !contentLoaded
-            ? "What's live on your portfolio, and what needs your attention."
+            ? "What’s live on your portfolio, and what needs your attention."
             : drafts > 0
               ? `${drafts} item${drafts > 1 ? "s are" : " is"} still in drafts and hidden from visitors.`
-              : "Everything you've added is live on your portfolio."
+              : "Everything you’ve added is live on your portfolio."
         }
         actions={
           siteUrl ? (
@@ -155,7 +154,7 @@ export const WorkspaceOverviewPage = () => {
         >
           <AlertTriangle aria-hidden className="h-4 w-4 shrink-0 text-warning" />
           <p className="min-w-0 flex-1">
-            Some of this page couldn&apos;t load, so it may be incomplete. {getErrorMessage(failed[0]?.error)}
+            Some of this page couldn’t load, so it may be incomplete. {getErrorMessage(failed[0]?.error)}
           </p>
           <Button variant="outline" size="sm" onClick={retryFailed}>
             Try again
@@ -211,7 +210,7 @@ export const WorkspaceOverviewPage = () => {
               ? "Checking your inbox…"
               : hasFailed(unread)
                 ? undefined
-                : `${unreadTotal} waiting for a reply`
+                : `${formatNumber(unreadTotal)} waiting for a reply`
           }
           action={
             <Button asChild variant="ghost" size="sm">
@@ -227,9 +226,9 @@ export const WorkspaceOverviewPage = () => {
               <Skeleton className="h-10" />
             </div>
           ) : !unread.data ? (
-            <PanelEmpty>Couldn&apos;t load your messages.</PanelEmpty>
+            <PanelEmpty>Couldn’t load your messages.</PanelEmpty>
           ) : !unread.data.items.length ? (
-            <PanelEmpty>You&apos;re all caught up.</PanelEmpty>
+            <PanelEmpty>You’re all caught up.</PanelEmpty>
           ) : (
             <PanelList>
               {unread.data.items.map((m) => (
@@ -255,7 +254,7 @@ export const WorkspaceOverviewPage = () => {
             ) : todos.length === 0 ? (
               <PanelEmpty>
                 {todosIncomplete
-                  ? "Couldn't check what needs doing."
+                  ? "Couldn’t check what needs doing."
                   : "Nothing to do. Your portfolio is complete."}
               </PanelEmpty>
             ) : (

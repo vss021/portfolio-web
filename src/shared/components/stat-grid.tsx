@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
+import { formatNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Skeleton } from "@/shared/ui/misc";
 
@@ -44,11 +45,11 @@ export const StatTile = ({ label, value, hint, icon: Icon, to, loading, failed }
         <Skeleton className="mt-3 h-8 w-14" />
       ) : (
         <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight">
-          {failed ? "—" : (value ?? 0)}
+          {failed ? "—" : typeof value === "string" ? value : formatNumber(value ?? 0)}
         </p>
       )}
       {(failed || hint) && !loading && (
-        <p className="mt-1 text-xs text-muted-foreground">{failed ? "Couldn't load" : hint}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{failed ? "Couldn’t load" : hint}</p>
       )}
     </>
   );

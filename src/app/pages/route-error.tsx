@@ -18,7 +18,7 @@ export const RouteError = () => {
       role="alert"
       className="grid min-h-screen place-content-center justify-items-center gap-3 p-6 text-center"
     >
-      <h1 className="text-xl font-semibold">This page couldn&apos;t load</h1>
+      <h1 className="text-xl font-semibold">This page couldn’t load</h1>
       <p className="max-w-[45ch] text-muted-foreground">
         The site may have been updated since you opened it, or your connection dropped. Reloading usually
         fixes it.

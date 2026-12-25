@@ -127,7 +127,7 @@ export const RowActions = ({
     setDeleting(true);
     try {
       await onDelete();
-      toast.success(`"${name}" deleted`);
+      toast.success(`“${name}” deleted`);
       setConfirming(false);
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -184,7 +184,7 @@ export const RowActions = ({
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={`Delete "${name}"?`}
+        title={`Delete “${name}”?`}
         description="This permanently removes it from your portfolio, including any uploaded image."
         confirmLabel="Delete"
         destructive
@@ -204,7 +204,15 @@ export const TileMedia = ({ src, round = false }: { src: string; round?: boolean
       round ? "rounded-full" : "rounded-md p-1.5 dark:border-transparent dark:bg-slate-100",
     )}
   >
-    <img src={src} alt="" className={cn("h-full w-full", round ? "object-cover" : "object-contain")} />
+    <img
+      src={src}
+      alt=""
+      width={40}
+      height={40}
+      loading="lazy"
+      decoding="async"
+      className={cn("h-full w-full", round ? "object-cover" : "object-contain")}
+    />
   </span>
 );
 

@@ -190,7 +190,7 @@ export const SkillsPage = () => {
     <div className="grid gap-6">
       <PageHeader
         title="Skills"
-        description="What you're good at, with a proficiency level. Drag to set the order visitors see."
+        description="What you’re good at, with a proficiency level. Drag to set the order visitors see."
         actions={
           <Button onClick={() => open()} disabled={!writable} title={reason}>
             <Plus /> Add skill

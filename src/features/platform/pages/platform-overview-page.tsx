@@ -5,7 +5,7 @@ import { PageHeader } from "@/shared/components/page-header";
 import { Panel, PanelEmpty, PanelList, PanelRow } from "@/shared/components/panel";
 import { StatGrid, StatTile } from "@/shared/components/stat-grid";
 import { ErrorState } from "@/shared/components/states";
-import { formatDateTime, formatRelative } from "@/shared/lib/format";
+import { formatDateTime, formatNumber, formatRelative, plural } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/misc";
 
@@ -56,7 +56,11 @@ export const PlatformOverviewPage = () => {
           label="In progress"
           // Approved leads are counted once, under "Awaiting acceptance".
           value={c && c.contacted + c.demo}
-          hint={c ? `${c.contacted} contacted · ${c.demo} in demo` : "Contacted or in demo"}
+          hint={
+            c
+              ? `${formatNumber(c.contacted)} contacted · ${formatNumber(c.demo)} in demo`
+              : "Contacted or in demo"
+          }
           icon={Workflow}
           to="/dashboard/onboarding"
           loading={isLoading}
@@ -72,7 +76,7 @@ export const PlatformOverviewPage = () => {
         <StatTile
           label="Live tenants"
           value={data?.tenants.active}
-          hint={data ? `of ${tenantTotal} workspaces` : undefined}
+          hint={data ? `of ${plural(tenantTotal, "workspace")}` : undefined}
           icon={Building2}
           to="/dashboard/tenants"
           loading={isLoading}
@@ -120,7 +124,9 @@ export const PlatformOverviewPage = () => {
                   key={status}
                   to={`/dashboard/tenants?status=${status}`}
                   title={<TenantStatusBadge status={status} />}
-                  aside={<span className="font-medium tabular-nums text-foreground">{count}</span>}
+                  aside={
+                    <span className="font-medium tabular-nums text-foreground">{formatNumber(count)}</span>
+                  }
                 />
               ))}
             </PanelList>

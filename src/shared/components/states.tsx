@@ -81,7 +81,7 @@ const StateFrame = ({ icon, title, description, action, className }: StateProps 
 export const EmptyState = (props: StateProps) => <StateFrame icon={<Inbox />} {...props} />;
 
 export const ForbiddenState = ({
-  title = "You don't have access to this page",
+  title = "You don’t have access to this page",
   ...props
 }: Partial<StateProps>) => <StateFrame icon={<Lock />} title={title} {...props} />;
 
@@ -98,7 +98,7 @@ export const ErrorState = ({
   return (
     <StateFrame
       icon={<AlertTriangle />}
-      title="Couldn't load this"
+      title="Couldn’t load this"
       className={className}
       description={
         <>

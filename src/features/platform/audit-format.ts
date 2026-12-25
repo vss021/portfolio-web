@@ -23,7 +23,7 @@ const LABELS: Record<string, string> = {
   "project.image_removed": "Removed a project image",
   "project.banners_added": "Added project banner images",
   "project.banner_removed": "Removed a project banner image",
-  "project.cover_changed": "Changed a project's cover image",
+  "project.cover_changed": "Changed a project’s cover image",
   "message.deleted": "Deleted a message",
   "account.profile_updated": "Updated their account",
   "lead.created": "New booking request",
@@ -36,7 +36,7 @@ const LABELS: Record<string, string> = {
   "lead.invitation_resent": "Resent an invitation",
   "lead.invitation_accepted": "Accepted the invitation",
   "user.super_admin_bootstrapped": "Created the first super admin",
-  "user.role_changed": "Changed a user's role",
+  "user.role_changed": "Changed a user’s role",
 };
 
 /** Known actions, for filters. */

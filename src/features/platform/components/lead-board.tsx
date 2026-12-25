@@ -18,7 +18,7 @@ import { useMemo, useState } from "react";
 
 import { ErrorState } from "@/shared/components/states";
 import { useMediaQuery } from "@/shared/hooks/use-media-query";
-import { formatDateTime, formatRelative } from "@/shared/lib/format";
+import { formatDateTime, formatNumber, formatRelative } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Card } from "@/shared/ui/card";
@@ -110,9 +110,9 @@ const ColumnHeader = ({ column }: { column: BoardColumn }) => {
   return (
     <header className="flex items-center gap-2 border-b p-3">
       <span className={cn("h-2 w-2 shrink-0 rounded-full", meta.accent)} />
-      <h3 className="truncate text-sm font-semibold">{meta.label}</h3>
+      <h2 className="truncate text-sm font-semibold">{meta.label}</h2>
       <span className="ml-auto rounded-full bg-background px-2 text-xs text-muted-foreground">
-        {column.total}
+        {formatNumber(column.total)}
       </span>
     </header>
   );
@@ -138,7 +138,7 @@ const ColumnFooter = ({
       onClick={() => onShowAll(column.stage)}
       className="rounded p-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
     >
-      +{hidden} more in table view
+      +{formatNumber(hidden)} more in table view
     </button>
   );
 };
@@ -162,7 +162,7 @@ const DroppableColumn = ({
       aria-label={`${STAGES[column.stage].label} (${column.total})`}
       className={cn(
         // Tablet: fixed-width snapping columns that scroll sideways. Large screens: 5 equal columns.
-        "flex w-[78vw] max-w-[300px] shrink-0 snap-start flex-col rounded-lg border bg-muted/30 transition-all sm:w-72",
+        "flex w-[78vw] max-w-[300px] shrink-0 snap-start flex-col rounded-lg border bg-muted/30 transition-[opacity,background-color,border-color,box-shadow] sm:w-72",
         "xl:w-auto xl:min-w-0 xl:max-w-none",
         dropState === "blocked" && "opacity-40",
         dropState === "allowed" && "border-dashed border-primary/60",
@@ -313,7 +313,7 @@ const StageSwitcherBoard = ({
           >
             <span aria-hidden className={cn("h-2 w-2 rounded-full", STAGES[c.stage].accent)} />
             {STAGES[c.stage].label}
-            <span className="text-xs text-muted-foreground">{c.total}</span>
+            <span className="text-xs text-muted-foreground">{formatNumber(c.total)}</span>
           </button>
         ))}
       </div>
@@ -384,8 +384,8 @@ export const LeadBoard = ({
           onClick={() => onShowAll()}
           className="inline-flex items-center gap-1.5 justify-self-start text-sm text-muted-foreground hover:text-foreground"
         >
-          {offBoard} paused or closed {offBoard === 1 ? "lead" : "leads"} not shown on the board. View in
-          table
+          {formatNumber(offBoard)} paused or closed {offBoard === 1 ? "lead" : "leads"} not shown on the
+          board. View in table
           <ArrowRight className="h-3.5 w-3.5" />
         </button>
       )}

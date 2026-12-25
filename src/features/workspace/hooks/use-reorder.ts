@@ -56,7 +56,7 @@ export const useReorder = <T extends { _id: string }>(resource: ReorderResource,
         await save({ resource, ids: next }).unwrap();
       } catch (err) {
         setPending(null);
-        toast.error(`Couldn't save the new order. ${getErrorMessage(err)}`);
+        toast.error(`Couldn’t save the new order. ${getErrorMessage(err)}`);
       }
     },
     [ordered, resource, save],

@@ -278,7 +278,7 @@ export const PanelSettingsPage = ({ landingOptions = [] }: { landingOptions?: La
               <CardHeader>
                 <CardTitle>Date, time & accessibility</CardTitle>
                 <CardDescription>
-                  Time zone is set on your profile. Date pickers use this device&apos;s time zone.
+                  Time zone is set on your profile. Date pickers use this device’s time zone.
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-6">

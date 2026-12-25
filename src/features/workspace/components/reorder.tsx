@@ -11,6 +11,7 @@ import {
 import { GripVertical } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { formatNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
 import { sortableClasses, useSortableItem } from "../hooks/use-reorder";
@@ -139,6 +140,6 @@ export const SortableBlock = ({
 export const TruncatedNotice = ({ shown, total }: { shown: number; total: number }) =>
   total > shown ? (
     <p role="status" className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
-      Showing the first {shown} of {total}. Reordering applies to the items shown.
+      Showing the first {formatNumber(shown)} of {formatNumber(total)}. Reordering applies to the items shown.
     </p>
   ) : null;

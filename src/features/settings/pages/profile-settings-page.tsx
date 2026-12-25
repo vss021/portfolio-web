@@ -124,7 +124,7 @@ const SessionsCard = () => {
         open={confirming}
         onOpenChange={setConfirming}
         title="Sign out of all devices?"
-        description="Every browser and device signed in to this account is signed out, including this one. You'll need your password to sign in again."
+        description="Every browser and device signed in to this account is signed out, including this one. You’ll need your password to sign in again."
         confirmLabel="Sign out everywhere"
         destructive
         loading={isLoading}
@@ -278,8 +278,8 @@ const PersonalInfoCard = ({ user }: { user: SessionUser | undefined }) => {
                     type="button"
                     variant="outline"
                     size="icon"
-                    aria-label="Use this device's time zone"
-                    title="Use this device's time zone"
+                    aria-label="Use this device’s time zone"
+                    title="Use this device’s time zone"
                     onClick={() =>
                       setValue("timezone", userTimezone(), { shouldDirty: true, shouldValidate: true })
                     }
@@ -374,7 +374,7 @@ const EmailCard = ({ user }: { user: SessionUser | undefined }) => {
                 label="Current password"
                 htmlFor="emailCurrentPassword"
                 error={errors.currentPassword?.message ?? serverErrors.currentPassword}
-                hint="Confirm it's you before changing your sign-in email."
+                hint="Confirm it’s you before changing your sign-in email."
               >
                 <Input
                   id="emailCurrentPassword"

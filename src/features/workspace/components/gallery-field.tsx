@@ -109,7 +109,15 @@ export const GalleryField = ({
               )}
             >
               <a href={image.url} target="_blank" rel="noreferrer" title="Open full size">
-                <img src={image.url} alt={`${label} ${i + 1}`} className="h-full w-full object-cover" />
+                <img
+                  src={image.url}
+                  alt={`${label} ${i + 1}`}
+                  width={320}
+                  height={180}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
               </a>
               {isNextCover ? (
                 <Badge className="absolute bottom-1.5 left-1.5 px-1.5 py-0 text-[10px]">Cover on save</Badge>

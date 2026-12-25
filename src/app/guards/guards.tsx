@@ -27,7 +27,7 @@ export const RequirePermission = ({
 }) => {
   const { can } = useSession();
   if (!can(permission)) {
-    return <ForbiddenState description="Your role doesn't include this area." className="m-6" />;
+    return <ForbiddenState description="Your role doesn’t include this area." className="m-6" />;
   }
   return children ?? <Outlet />;
 };

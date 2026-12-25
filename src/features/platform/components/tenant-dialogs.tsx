@@ -32,10 +32,10 @@ const REASON_MIN = 3;
 const EFFECT: Record<TenantStatus, string> = {
   provisioning: "",
   active: "The public portfolio becomes visible and the client can edit content.",
-  suspended: "The client's dashboard becomes read-only. The client is not notified automatically.",
+  suspended: "The client’s dashboard becomes read-only. The client is not notified automatically.",
   offboarding: "The dashboard becomes read-only and the public portfolio is hidden.",
   archived:
-    "All access ends: the client can no longer sign in, the public site goes offline and every publishable key is revoked. This can't be undone.",
+    "All access ends: the client can no longer sign in, the public site goes offline and every publishable key is revoked. This can’t be undone.",
 };
 
 const ACTION_LABEL: Record<TenantStatus, string> = {
@@ -90,7 +90,7 @@ const StatusDialogBody = ({ target, onClose }: { target: StatusTarget; onClose: 
       label="Reason"
       htmlFor="status-reason"
       required
-      hint="Recorded in the audit log and shown in the client's activity history."
+      hint="Recorded in the audit log and shown in the client’s activity history."
     >
       <Textarea id="status-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
     </FormField>

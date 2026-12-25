@@ -55,7 +55,15 @@ export const FileInput = ({
           {preview === "image" && (
             <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded bg-muted">
               {currentUrl ? (
-                <img src={currentUrl} alt="" className="h-full w-full object-contain" />
+                <img
+                  src={currentUrl}
+                  alt=""
+                  width={64}
+                  height={64}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-contain"
+                />
               ) : (
                 <ImageIcon className="h-6 w-6 text-muted-foreground" />
               )}
@@ -96,7 +104,14 @@ export const FileInput = ({
         {preview === "image" && (
           <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded bg-muted">
             {shown ? (
-              <img src={shown} alt="" className="h-full w-full object-contain" />
+              <img
+                src={shown}
+                alt=""
+                width={64}
+                height={64}
+                decoding="async"
+                className="h-full w-full object-contain"
+              />
             ) : (
               <ImageIcon className="h-6 w-6 text-muted-foreground" />
             )}

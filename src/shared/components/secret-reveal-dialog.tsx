@@ -73,7 +73,7 @@ export const SecretRevealDialog = ({
         )}
         <DialogFooter>
           <Button onClick={onDone} disabled={!copied && !saved}>
-            I&apos;ve stored it
+            I’ve stored it
           </Button>
         </DialogFooter>
       </DialogContent>

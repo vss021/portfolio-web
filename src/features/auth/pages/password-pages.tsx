@@ -31,7 +31,7 @@ export const ForgotPasswordPage = () => {
   return (
     <AuthCard
       title="Reset your password"
-      description="We'll email you a link that's valid for 15 minutes."
+      description="We’ll email you a link that’s valid for 15 minutes."
       footer={<Link to="/login">Back to sign in</Link>}
     >
       {isSuccess ? (
@@ -78,7 +78,7 @@ export const ResetPasswordPage = () => {
   });
 
   return (
-    <AuthCard title="Choose a new password" description="You'll be signed in afterwards.">
+    <AuthCard title="Choose a new password" description="You’ll be signed in afterwards.">
       <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate>
         <FormField
           label="New password"

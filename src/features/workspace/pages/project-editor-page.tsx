@@ -192,7 +192,7 @@ export const ProjectEditorPage = () => {
         resetMedia();
         if (mediaError) {
           toast.error(
-            `${isNew ? "Project created" : "Project saved"}, but some images weren't updated: ${mediaError}`,
+            `${isNew ? "Project created" : "Project saved"}, but some images weren’t updated: ${mediaError}`,
           );
           if (isNew) navigate(`/dashboard/projects/${saved._id}`);
           return;
@@ -313,7 +313,7 @@ export const ProjectEditorPage = () => {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="Yes">Yes, it's live</SelectItem>
+                      <SelectItem value="Yes">Yes, it’s live</SelectItem>
                       <SelectItem value="No">No</SelectItem>
                     </SelectContent>
                   </Select>

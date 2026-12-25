@@ -10,7 +10,7 @@ export const NotFound = () => {
     <EmptyState
       className="m-8 min-h-[60vh]"
       title="Page not found"
-      description="The page you're looking for doesn't exist or has moved."
+      description="The page you’re looking for doesn’t exist or has moved."
       action={
         <Button asChild variant="outline">
           <Link to={inDashboard ? "/dashboard" : "/"}>{inDashboard ? "Back to dashboard" : "Go home"}</Link>
