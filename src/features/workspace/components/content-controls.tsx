@@ -25,7 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { Label } from "@/shared/ui/label";
-import { Switch } from "@/shared/ui/misc";
+import { Switch } from "@/shared/ui/switch";
 
 import type { MoveActions } from "../hooks/use-reorder";
 

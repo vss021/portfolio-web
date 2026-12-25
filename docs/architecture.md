@@ -177,6 +177,6 @@ Every "details" view uses `shared/components/detail-panel.tsx`:
 
 1. Write the endpoint(s) in the feature's `api.ts` (`injectEndpoints`, with tags).
 2. Build the page in `features/<name>/pages/`, using `PageHeader`, the state components and `FormField`.
-3. Export it from the feature's `index.ts`, then add it to `app/lazy-pages.tsx` (dashboard pages) and `app/router.tsx` under the right `RequirePermission`.
+3. Export it from the feature's `index.ts`, then add it to `app/lazy-pages.tsx` (imported by file, so each page is its own chunk) and `app/router.tsx` under the right `RequirePermission`.
 4. Add a `NAVIGATION` entry with its permission.
 5. Run `npm run check`.

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 
-import { useSession } from "@/features/auth";
+import { useSession } from "@/features/auth/use-session";
 import { ErrorState, ForbiddenState, LoadingState } from "@/shared/components/states";
 import type { Permission } from "@/shared/config/permissions";
 

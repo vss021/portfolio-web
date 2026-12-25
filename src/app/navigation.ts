@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useMemo } from "react";
 
-import { useSession } from "@/features/auth";
+import { useSession } from "@/features/auth/use-session";
 import { type Permission, PERMISSIONS } from "@/shared/config/permissions";
 
 export interface NavItem {

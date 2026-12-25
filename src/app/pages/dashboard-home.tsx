@@ -1,6 +1,6 @@
 import { Navigate } from "react-router-dom";
 
-import { useSession } from "@/features/auth";
+import { useSession } from "@/features/auth/use-session";
 import { PERMISSIONS } from "@/shared/config/permissions";
 
 import { PlatformOverviewPage, WorkspaceOverviewPage } from "../lazy-pages";

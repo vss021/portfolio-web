@@ -1,7 +1,6 @@
 import { Suspense } from "react";
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate, Outlet } from "react-router-dom";
 
-import { ForgotPasswordPage, LoginPage, ResetPasswordPage } from "@/features/auth";
 import { HomePage, ProjectPage, PublicNotFoundPage } from "@/features/portfolio";
 import { LoadingState } from "@/shared/components/states";
 import { PERMISSIONS } from "@/shared/config/permissions";
@@ -14,7 +13,9 @@ import {
   BookingPage,
   CodingPlatformsPage,
   DashboardLayout,
+  ForgotPasswordPage,
   InvitePage,
+  LoginPage,
   MessagesPage,
   OnboardingPage,
   PrivacyPage,
@@ -22,6 +23,7 @@ import {
   ProfileSettingsPage,
   ProjectEditorPage,
   ProjectsPage,
+  ResetPasswordPage,
   SiteConnectionPage,
   SkillsPage,
   TenantsPage,
@@ -31,6 +33,7 @@ import {
 import { DashboardHome } from "./pages/dashboard-home";
 import { NotFound } from "./pages/not-found";
 import { PanelSettingsRoute } from "./pages/panel-settings-route";
+import { RouteError } from "./pages/route-error";
 
 const P = PERMISSIONS;
 
@@ -39,6 +42,7 @@ export const router = createBrowserRouter(
     // Public site: portfolio, project pages, booking, privacy (shared header + footer)
     {
       element: <PublicLayout />,
+      errorElement: <RouteError />,
       children: [
         { path: "/", element: <HomePage /> },
         { path: "/project/:slug", element: <ProjectPage /> },
@@ -73,14 +77,24 @@ export const router = createBrowserRouter(
     },
 
     // Auth pages
-
-    { path: "/login", element: <LoginPage /> },
-    { path: "/password/forgot", element: <ForgotPasswordPage /> },
-    { path: "/password/reset/:token", element: <ResetPasswordPage /> },
+    {
+      element: (
+        <Suspense fallback={<LoadingState className="min-h-screen" />}>
+          <Outlet />
+        </Suspense>
+      ),
+      errorElement: <RouteError />,
+      children: [
+        { path: "/login", element: <LoginPage /> },
+        { path: "/password/forgot", element: <ForgotPasswordPage /> },
+        { path: "/password/reset/:token", element: <ResetPasswordPage /> },
+      ],
+    },
 
     // Dashboard (both roles; permissions decide the pages)
     {
       path: "/dashboard",
+      errorElement: <RouteError />,
       element: (
         <RequireAuth>
           <Suspense fallback={<LoadingState className="min-h-screen" />}>

@@ -10,8 +10,8 @@ import { FormField } from "@/shared/components/form-field";
 import { userTimezone } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
-import { Checkbox } from "@/shared/ui/misc";
 import { Textarea } from "@/shared/ui/textarea";
 
 import { useSubmitBookingMutation } from "../api";

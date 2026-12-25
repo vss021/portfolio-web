@@ -2,7 +2,9 @@ import { type ComponentType, lazy, type LazyExoticComponent } from "react";
 
 /**
  * Route-level code splitting: the public portfolio ships without the admin
- * console. Each feature becomes its own chunk, loaded on first visit.
+ * console, and every page is its own chunk, loaded on first visit. Pages are
+ * imported by file, not through the feature index: a dynamic import of an index
+ * would load every page of that feature at once.
  */
 const page = <M extends Record<string, unknown>>(
   load: () => Promise<M>,
@@ -15,33 +17,60 @@ export const DashboardLayout = lazy(() =>
   import("./layouts/dashboard-layout").then((m) => ({ default: m.DashboardLayout })),
 );
 
-const platform = () => import("@/features/platform");
-const workspace = () => import("@/features/workspace");
+export const BookingPage = page(() => import("@/features/booking/booking-page"), "BookingPage");
+export const PrivacyPage = page(() => import("@/features/booking/privacy-page"), "PrivacyPage");
+export const InvitePage = page(() => import("@/features/booking/invite-page"), "InvitePage");
 
-const booking = () => import("@/features/booking");
-const settings = () => import("@/features/settings");
+export const OnboardingPage = page(
+  () => import("@/features/platform/pages/onboarding-page"),
+  "OnboardingPage",
+);
+export const TenantsPage = page(() => import("@/features/platform/pages/tenants-page"), "TenantsPage");
+export const PlatformOverviewPage = page(
+  () => import("@/features/platform/pages/platform-overview-page"),
+  "PlatformOverviewPage",
+);
+export const AuditLogPage = page(() => import("@/features/platform/pages/audit-log-page"), "AuditLogPage");
 
-export const BookingPage = page(booking, "BookingPage");
-export const PrivacyPage = page(booking, "PrivacyPage");
-export const InvitePage = page(booking, "InvitePage");
+export const WorkspaceOverviewPage = page(
+  () => import("@/features/workspace/pages/overview-page"),
+  "WorkspaceOverviewPage",
+);
+export const ProfilePage = page(() => import("@/features/workspace/pages/profile-page"), "ProfilePage");
+export const ProjectsPage = page(() => import("@/features/workspace/pages/projects-page"), "ProjectsPage");
+export const ProjectEditorPage = page(
+  () => import("@/features/workspace/pages/project-editor-page"),
+  "ProjectEditorPage",
+);
+export const SkillsPage = page(() => import("@/features/workspace/pages/skills-page"), "SkillsPage");
+export const TimelinePage = page(() => import("@/features/workspace/pages/timeline-page"), "TimelinePage");
+export const ToolsPage = page(() => import("@/features/workspace/pages/tools-page"), "ToolsPage");
+export const CodingPlatformsPage = page(
+  () => import("@/features/workspace/pages/coding-platforms-page"),
+  "CodingPlatformsPage",
+);
+export const MessagesPage = page(() => import("@/features/workspace/pages/messages-page"), "MessagesPage");
+export const SiteConnectionPage = page(
+  () => import("@/features/workspace/pages/site-connection-page"),
+  "SiteConnectionPage",
+);
+export const ActivityPage = page(() => import("@/features/workspace/pages/activity-page"), "ActivityPage");
 
-export const OnboardingPage = page(platform, "OnboardingPage");
-export const TenantsPage = page(platform, "TenantsPage");
-export const PlatformOverviewPage = page(platform, "PlatformOverviewPage");
-export const AuditLogPage = page(platform, "AuditLogPage");
-
-export const WorkspaceOverviewPage = page(workspace, "WorkspaceOverviewPage");
-export const ProfilePage = page(workspace, "ProfilePage");
-export const ProjectsPage = page(workspace, "ProjectsPage");
-export const ProjectEditorPage = page(workspace, "ProjectEditorPage");
-export const SkillsPage = page(workspace, "SkillsPage");
-export const TimelinePage = page(workspace, "TimelinePage");
-export const ToolsPage = page(workspace, "ToolsPage");
-export const CodingPlatformsPage = page(workspace, "CodingPlatformsPage");
-export const MessagesPage = page(workspace, "MessagesPage");
-export const SiteConnectionPage = page(workspace, "SiteConnectionPage");
-export const ActivityPage = page(workspace, "ActivityPage");
-
-export const ProfileSettingsPage = page(settings, "ProfileSettingsPage");
+export const ProfileSettingsPage = page(
+  () => import("@/features/settings/pages/profile-settings-page"),
+  "ProfileSettingsPage",
+);
 /** Takes props (start-page options), so it keeps its own type instead of going through `page()`. */
-export const PanelSettingsPage = lazy(() => settings().then((m) => ({ default: m.PanelSettingsPage })));
+export const PanelSettingsPage = lazy(() =>
+  import("@/features/settings/pages/panel-settings-page").then((m) => ({ default: m.PanelSettingsPage })),
+);
+
+export const LoginPage = page(() => import("@/features/auth/pages/login-page"), "LoginPage");
+export const ForgotPasswordPage = page(
+  () => import("@/features/auth/pages/password-pages"),
+  "ForgotPasswordPage",
+);
+export const ResetPasswordPage = page(
+  () => import("@/features/auth/pages/password-pages"),
+  "ResetPasswordPage",
+);
