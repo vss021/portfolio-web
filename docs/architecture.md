@@ -120,7 +120,7 @@ Saved data is shown read-only first. The user must choose to edit it, and leavin
 `features/platform/pages/onboarding-page.tsx`:
 
 - **Board** (`lead-board.tsx`, `@dnd-kit/core`): the 5 pipeline columns only (New request → Contacted → Demo → Approved → Completed). Paused and closed leads are linked to the table view.
-  - **Responsive:** large screens show 5 equal columns, tablets scroll columns sideways with snapping, and phones get a stage switcher with one full-width list (tap a card, then move it from the drawer).
+  - **Responsive:** large screens show 5 equal columns, tablets scroll columns sideways with snapping (on touch screens a swipe scrolls; hold a card to drag it), and phones get a stage switcher with one full-width list (tap a card, then move it from the drawer).
   - Dragging a card dims every column it may not move to. The allowed moves come from `lifecycle.ts`, which mirrors the backend's `lead.policy.ts`.
   - Dropping opens `StageDialog`, which collects exactly what the target stage requires: a contact note, the demo date, the demo outcome, or a reason.
   - Nothing can be dropped on _Completed_: a lead completes only when the client accepts the invitation emailed on approval.
@@ -134,6 +134,11 @@ Saved data is shown read-only first. The user must choose to edit it, and leavin
     - **Activity**: log a call, email, meeting or other activity, then the append-only timeline (icon per type, who, when, stage changes as badges).
     - **Notes**: any number of private notes, pinned first, each with author and time. Pin, edit (view-first edit mode, kept mounted across tab switches) or delete (confirmed).
 - **URL state**: `?view=table&stage=demo&lead=<id>` is kept in the URL, so views are shareable and survive reloads, and the browser back button closes the details panel.
+
+### List pages and page changes
+
+- **`useListParams`** (`shared/hooks/use-list-params.ts`) keeps search, filters, page and sort in the URL on every list page, for both roles. Filters replace the history entry. A details panel uses `openPanel` / `closePanel`, which add one, so Back closes it. Messages also keeps the open message there (`?message=<id>`), and the overview links to it.
+- **Dashboard shell** (`app/layouts/dashboard-layout.tsx`): each page change sets the tab title and moves focus to `<main>`, and Back restores the scroll position. When a page updates only its search params, pass `preventScrollReset: true`, or it jumps to the top (`useListParams` already does).
 
 ### Detail panels
 

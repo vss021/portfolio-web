@@ -14,6 +14,7 @@ import { PageHeader } from "@/shared/components/page-header";
 import { TableFrame } from "@/shared/components/panel";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states";
 import { useEditMode } from "@/shared/hooks/use-edit-mode";
+import { useListParams } from "@/shared/hooks/use-list-params";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -348,14 +349,17 @@ const TimelineGroup = ({
   );
 };
 
+const SORTS = ["sortOrder"] as const;
+
 export const TimelinePage = () => {
-  const { data, isLoading, error, refetch } = useTimelinesQuery({ sort: "sortOrder" });
+  const { params, sort, setFilter } = useListParams({ sorts: SORTS });
+  const kindParam = params.get("kind");
+  const filter: Filter = kindParam === "experience" || kindParam === "education" ? kindParam : "all";
+  const { data, isLoading, error, refetch } = useTimelinesQuery({ sort });
   const { writable, reason } = useWorkspaceAccess();
   const reorder = useReorder("timelines", data?.items);
   const [editing, setEditing] = useState<Timeline | undefined>();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [filter, setFilter] = useState<Filter>("all");
-
   const [editOnOpen, setEditOnOpen] = useState(false);
   const open = (item?: Timeline, edit = false) => {
     setEditing(item);
@@ -402,7 +406,7 @@ export const TimelinePage = () => {
           <OptionGroup<Filter>
             label="Show"
             value={filter}
-            onChange={setFilter}
+            onChange={(v) => setFilter({ kind: v === "all" ? undefined : v })}
             className="w-fit"
             options={[
               { value: "all", label: `All (${items.length})` },

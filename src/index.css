@@ -196,9 +196,6 @@
     --row-h: 2.25rem;
   }
 
-  html[data-motion="reduce"] {
-    scroll-behavior: auto;
-  }
   html[data-motion="reduce"] *,
   html[data-motion="reduce"] *::before,
   html[data-motion="reduce"] *::after {
@@ -209,9 +206,6 @@
 
   /* Same for visitors whose OS asks for less motion (the public site has no panel setting). */
   @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
     *,
     *::before,
     *::after {
@@ -227,8 +221,14 @@
     @apply border-border;
   }
 
-  html {
-    scroll-behavior: smooth;
+  /*
+   * Public pages only: in the dashboard, returning to a page's scroll position
+   * must be instant.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    html.site:not([data-motion="reduce"]) {
+      scroll-behavior: smooth;
+    }
   }
 
   /*

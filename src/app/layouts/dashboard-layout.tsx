@@ -11,8 +11,8 @@ import {
   Sun,
   UserRound,
 } from "lucide-react";
-import { Suspense, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router-dom";
 
 import { useLogoutMutation, useSession } from "@/features/auth";
 import { usePlatformDashboardQuery } from "@/features/platform/api";
@@ -37,6 +37,55 @@ import {
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
 
 import { type NavItem, useCurrentNav, useNavigation } from "../navigation";
+
+const focusMain = () => document.getElementById("main")?.focus({ preventScroll: true });
+
+/**
+ * A client-side page change is silent, so do what a page load would: name the
+ * tab, and move focus from the link that was used to the new content.
+ */
+const usePageChange = (label: string, workspace: string) => {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const previous = document.title;
+    return () => {
+      document.title = previous;
+    };
+  }, []);
+  useEffect(() => {
+    document.title = `${label} · ${workspace}`;
+  }, [label, workspace]);
+
+  const shown = useRef(pathname);
+  useEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    // A page that focuses its own field keeps it.
+    if (!document.getElementById("main")?.contains(document.activeElement)) focusMain();
+  }, [pathname]);
+};
+
+/** Menus hand focus back to their button as they close; after a link was used, the new page gets it. */
+const useFocusMainOnClose = () => {
+  const navigated = useRef(false);
+  return {
+    onNavigate: () => {
+      navigated.current = true;
+    },
+    onCloseAutoFocus: (e: Event) => {
+      if (!navigated.current) return;
+      navigated.current = false;
+      e.preventDefault();
+      focusMain();
+    },
+  };
+};
+
+const useWorkspaceName = () => {
+  const { user, tenant } = useSession();
+  return user?.role === "super_admin" ? "Platform console" : (tenant?.name ?? "Workspace");
+};
 
 /** Live numbers beside nav labels. Each query runs only for users who can see that item. */
 const useNavCounts = (): Record<NonNullable<NavItem["count"]>, number | undefined> => {
@@ -124,10 +173,9 @@ const SidebarNav = ({ collapsed = false, onNavigate }: { collapsed?: boolean; on
 
 /** Who and where: the workspace (or platform) this console manages. */
 const Brand = ({ collapsed = false }: { collapsed?: boolean }) => {
-  const { user, tenant } = useSession();
-  const platform = user?.role === "super_admin";
-  const title = platform ? "Platform console" : (tenant?.name ?? "Workspace");
-  const subtitle = platform ? "Super admin" : "Portfolio workspace";
+  const { user } = useSession();
+  const title = useWorkspaceName();
+  const subtitle = user?.role === "super_admin" ? "Super admin" : "Portfolio workspace";
 
   return (
     <div className={cn("flex min-w-0 items-center gap-3", collapsed && "justify-center")}>
@@ -176,6 +224,7 @@ const UserMenu = () => {
   const { save } = usePanelPreferencesContext();
   const [logout] = useLogoutMutation();
   const navigate = useNavigate();
+  const { onNavigate, onCloseAutoFocus } = useFocusMainOnClose();
   const isDark = resolvedTheme === "dark";
 
   const signOut = async () => {
@@ -191,7 +240,7 @@ const UserMenu = () => {
           <span className="hidden max-w-40 truncate sm:inline">{user?.fullName}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
+      <DropdownMenuContent align="end" className="w-64" onCloseAutoFocus={onCloseAutoFocus}>
         <DropdownMenuLabel className="grid gap-1 font-normal">
           <span className="truncate text-sm font-medium text-foreground">{user?.fullName}</span>
           <span className="truncate text-xs text-muted-foreground">{user?.email}</span>
@@ -200,12 +249,12 @@ const UserMenu = () => {
           </Badge>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild onSelect={onNavigate}>
           <Link to="/dashboard/settings/profile">
             <UserRound /> My profile
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild onSelect={onNavigate}>
           <Link to="/dashboard/settings/panel">
             <SlidersHorizontal /> Panel settings
           </Link>
@@ -256,7 +305,7 @@ const Breadcrumb = () => {
  * Clients host their own frontend, so this app's "/" is not their site. With
  * no allowed site set yet, it points to Site connection instead.
  */
-const PublicSiteLink = ({ collapsed }: { collapsed?: boolean }) => {
+const PublicSiteLink = ({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) => {
   const { user, can } = useSession();
   const isClient = user?.role !== "super_admin" && can(PERMISSIONS.TENANT_KEY_READ);
   const { data: keys } = useTenantKeysQuery(undefined, { skip: !isClient });
@@ -267,6 +316,7 @@ const PublicSiteLink = ({ collapsed }: { collapsed?: boolean }) => {
     return (
       <Link
         to="/dashboard/site-connection"
+        onClick={onNavigate}
         title={collapsed ? "Connect your site" : undefined}
         className={cn(
           "flex h-9 items-center gap-3 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
@@ -307,6 +357,14 @@ const Shell = () => {
   const { effective, save } = usePanelPreferencesContext();
   const collapsed = effective.sidebar === "collapsed";
   const compact = effective.density === "compact";
+  const { pathname } = useLocation();
+  const pageLabel = useCurrentNav(pathname)?.item.label ?? "Dashboard";
+  usePageChange(pageLabel, useWorkspaceName());
+  const mobileNav = useFocusMainOnClose();
+  const onMobileNavigate = () => {
+    mobileNav.onNavigate();
+    setMobileOpen(false);
+  };
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
 
   return (
@@ -346,16 +404,20 @@ const Shell = () => {
       </aside>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="flex w-72 flex-col gap-0 p-0">
+        <SheetContent
+          side="left"
+          className="flex w-72 flex-col gap-0 p-0"
+          onCloseAutoFocus={mobileNav.onCloseAutoFocus}
+        >
           <SheetTitle className="sr-only">Navigation</SheetTitle>
-          <div className="flex h-14 shrink-0 items-center border-b px-4">
+          <div className="flex h-14 shrink-0 items-center border-b pl-4 pr-12">
             <Brand />
           </div>
           <div className="flex-1 overflow-y-auto px-3 py-4">
-            <SidebarNav onNavigate={() => setMobileOpen(false)} />
+            <SidebarNav onNavigate={onMobileNavigate} />
           </div>
           <div className="border-t px-3 py-2">
-            <PublicSiteLink />
+            <PublicSiteLink onNavigate={onMobileNavigate} />
           </div>
         </SheetContent>
       </Sheet>
@@ -387,6 +449,7 @@ const Shell = () => {
         <main
           id="main"
           tabIndex={-1}
+          aria-label={pageLabel}
           className={cn(
             "mx-auto w-full max-w-[90rem] flex-1 focus:outline-none",
             compact ? "p-3 lg:p-5" : "p-4 sm:p-6 lg:p-8",
@@ -397,6 +460,7 @@ const Shell = () => {
           </Suspense>
         </main>
         <UnsavedChangesGuard />
+        <ScrollRestoration />
       </div>
     </div>
   );

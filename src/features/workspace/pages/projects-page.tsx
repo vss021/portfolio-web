@@ -1,12 +1,11 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { FilterBar, SearchInput } from "@/shared/components/filter-bar";
 import { PageHeader } from "@/shared/components/page-header";
 import { TableFrame } from "@/shared/components/panel";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states";
-import { useDebounce } from "@/shared/hooks/use-debounce";
+import { useListParams } from "@/shared/hooks/use-list-params";
 import { formatRelative, plural } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -18,6 +17,9 @@ import { DragHandle, SortableArea, TruncatedNotice } from "../components/reorder
 import { ReadOnlyNote } from "../components/workspace-access";
 import { type MoveActions, sortableClasses, useReorder, useSortableItem } from "../hooks/use-reorder";
 import { useWorkspaceAccess } from "../hooks/use-workspace-access";
+
+/** One fixed order: the list is arranged by hand. */
+const SORTS = ["sortOrder"] as const;
 
 const SEARCH_BLOCKS_REORDER = "Clear the search to reorder: the order applies to the whole list.";
 
@@ -61,9 +63,11 @@ const ProjectRow = ({
             alt=""
             className="h-10 w-16 shrink-0 rounded-md border bg-muted object-cover"
           />
-          <div className="min-w-0">
+          {/* A table cell grows to fit its text, so truncating needs a maximum width. */}
+          <div className="min-w-0 max-w-[9rem] sm:max-w-xs xl:max-w-md">
             <Link
               to={`/dashboard/projects/${project._id}`}
+              title={project.title}
               className="block truncate font-medium hover:underline"
             >
               {project.title}
@@ -99,10 +103,9 @@ const ProjectRow = ({
 };
 
 export const ProjectsPage = () => {
-  const [search, setSearch] = useState("");
-  const q = useDebounce(search);
+  const { search, setSearch, q, sort } = useListParams({ sorts: SORTS });
   // Same order as the public site, so what you arrange here is what visitors see.
-  const { data, isLoading, isFetching, error, refetch } = useProjectsQuery({ q, sort: "sortOrder" });
+  const { data, isLoading, isFetching, error, refetch } = useProjectsQuery({ q, sort });
   const { writable, reason } = useWorkspaceAccess();
   const reorder = useReorder("projects", data?.items);
   const canDrag = !q;

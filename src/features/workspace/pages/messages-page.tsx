@@ -1,5 +1,5 @@
 import { Mail, MailOpen, Trash2 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 
 import { getErrorMessage } from "@/shared/api/errors";
@@ -9,7 +9,7 @@ import { PageHeader } from "@/shared/components/page-header";
 import { PaginationBar } from "@/shared/components/pagination-bar";
 import { TableFrame } from "@/shared/components/panel";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states";
-import { useDebounce } from "@/shared/hooks/use-debounce";
+import { useListParams } from "@/shared/hooks/use-list-params";
 import { formatDateTime, formatRelative, plural } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
@@ -29,7 +29,7 @@ import {
 import { ReadOnlyNote } from "../components/workspace-access";
 import { useWorkspaceAccess } from "../hooks/use-workspace-access";
 
-type Filter = "all" | "unread";
+const SORTS = ["-createdAt"] as const;
 
 /** Turns the public contact form on or off (the site hides the form when off). */
 const ContactFormToggle = ({ writable }: { writable: boolean }) => {
@@ -62,16 +62,45 @@ const ContactFormToggle = ({ writable }: { writable: boolean }) => {
   );
 };
 
+/**
+ * The messages to list. Opening one marks it read, which drops it from
+ * "Unread" on the next load; it stays in its place here until it is closed.
+ */
+const useVisibleMessages = (
+  loaded: Message[] | undefined,
+  /** False while `loaded` still belongs to the previous filter, search or page. */
+  current: boolean,
+  openId: string | undefined,
+  view: string,
+) => {
+  const [held, setHeld] = useState<{ message: Message; index: number; view: string }>();
+  const index = loaded?.findIndex((m) => m._id === openId) ?? -1;
+  const message = loaded?.[index];
+
+  useEffect(() => {
+    if (message && current) setHeld({ message, index, view });
+  }, [message, current, index, view]);
+
+  return useMemo(() => {
+    if (!loaded || message || !held || held.message._id !== openId || held.view !== view)
+      return { items: loaded ?? [], holding: false };
+    return {
+      items: [...loaded.slice(0, held.index), { ...held.message, isRead: true }, ...loaded.slice(held.index)],
+      holding: true,
+    };
+  }, [loaded, message, held, openId, view]);
+};
+
+/** Filter, search, page and the open message live in the URL (the overview links to a message). */
 export const MessagesPage = () => {
   const { writable } = useWorkspaceAccess();
-  const [filter, setFilter] = useState<Filter>("all");
-  const [search, setSearch] = useState("");
-  const q = useDebounce(search);
-  const [page, setPage] = useState(1);
-  const [openId, setOpenId] = useState<string>();
+  const { params, update, search, setSearch, q, page } = useListParams({ sorts: SORTS });
+  const filter = params.get("filter") === "unread" ? "unread" : "all";
+  const openId = params.get("message") ?? undefined;
+  const setPage = (p: number) => update({ page: p > 1 ? String(p) : undefined, message: undefined });
   const [deleting, setDeleting] = useState<Message>();
 
-  const { data, isLoading, isFetching, error, refetch } = useMessagesQuery({
+  const { data, currentData, isLoading, isFetching, error, refetch } = useMessagesQuery({
     page,
     q,
     ...(filter === "unread" && { isRead: false }),
@@ -79,13 +108,12 @@ export const MessagesPage = () => {
   const [markRead] = useMarkMessageReadMutation();
   const [remove, removeState] = useDeleteMessageMutation();
 
-  // A new search starts from the first page.
-  useEffect(() => setPage(1), [q]);
-
-  // Deleting (or reading, in "Unread") the last item on a page leaves the page empty: step back.
-  useEffect(() => {
-    if (data && !data.items.length && page > 1) setPage(Math.max(1, data.meta.totalPages));
-  }, [data, page]);
+  const { items, holding } = useVisibleMessages(
+    data?.items,
+    Boolean(currentData),
+    openId,
+    `${filter}|${q}|${page}`,
+  );
 
   const setRead = async (message: Message, isRead: boolean) => {
     try {
@@ -95,11 +123,15 @@ export const MessagesPage = () => {
     }
   };
 
-  const toggle = (message: Message) => {
-    const opening = openId !== message._id;
-    setOpenId(opening ? message._id : undefined);
-    if (opening && !message.isRead && writable) void setRead(message, true);
-  };
+  // Opening a message (by click or by link) reads it, once: "Mark unread" must stick while it is open.
+  const readOnce = useRef<string>();
+  const openMessage = items.find((m) => m._id === openId);
+  useEffect(() => {
+    if (!openId) readOnce.current = undefined;
+    if (!openMessage || !writable || readOnce.current === openId) return;
+    readOnce.current = openId;
+    if (!openMessage.isRead) void setRead(openMessage, true);
+  });
 
   const confirmDelete = async () => {
     if (!deleting) return;
@@ -107,6 +139,7 @@ export const MessagesPage = () => {
       await remove(deleting._id).unwrap();
       toast.success("Message deleted");
       setDeleting(undefined);
+      if (deleting._id === openId) update({ message: undefined });
     } catch (err) {
       toast.error(getErrorMessage(err));
     }
@@ -125,10 +158,9 @@ export const MessagesPage = () => {
       <FilterBar count={data && plural(data.meta.total, filter === "unread" ? "unread message" : "message")}>
         <Tabs
           value={filter}
-          onValueChange={(v) => {
-            setFilter(v as Filter);
-            setPage(1);
-          }}
+          onValueChange={(v) =>
+            update({ filter: v === "unread" ? v : undefined, page: undefined, message: undefined })
+          }
         >
           <TabsList>
             <TabsTrigger value="all">All</TabsTrigger>
@@ -147,7 +179,7 @@ export const MessagesPage = () => {
         <LoadingState />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : !data?.items.length ? (
+      ) : !items.length ? (
         <EmptyState
           title={q ? "No matching messages" : filter === "unread" ? "No unread messages" : "No messages yet"}
           description={
@@ -163,7 +195,7 @@ export const MessagesPage = () => {
                 variant="outline"
                 onClick={() => {
                   setSearch("");
-                  setFilter("all");
+                  update({ q: undefined, filter: undefined, page: undefined, message: undefined });
                 }}
               >
                 Show all messages
@@ -173,7 +205,7 @@ export const MessagesPage = () => {
         />
       ) : (
         <TableFrame className="divide-y" fetching={isFetching}>
-          {data.items.map((message) => {
+          {items.map((message) => {
             const open = openId === message._id;
             return (
               <div
@@ -186,7 +218,7 @@ export const MessagesPage = () => {
               >
                 <button
                   type="button"
-                  onClick={() => toggle(message)}
+                  onClick={() => update({ message: open ? undefined : message._id })}
                   className="flex w-full items-start gap-3 px-[var(--card-pad)] py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   aria-expanded={open}
                 >
@@ -252,7 +284,10 @@ export const MessagesPage = () => {
           })}
         </TableFrame>
       )}
-      <PaginationBar meta={data?.meta} onPageChange={setPage} />
+      {/* The bar steps back from a page that ran out; not while its last message is still being read. */}
+      {!(holding && data && data.meta.page > data.meta.totalPages) && (
+        <PaginationBar meta={data?.meta} onPageChange={setPage} />
+      )}
       <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(o) => !o && setDeleting(undefined)}

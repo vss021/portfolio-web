@@ -235,7 +235,7 @@ export const WorkspaceOverviewPage = () => {
               {unread.data.items.map((m) => (
                 <PanelRow
                   key={m._id}
-                  to="/dashboard/messages"
+                  to={`/dashboard/messages?filter=unread&message=${m._id}`}
                   highlight
                   title={m.subject}
                   meta={`${m.senderName} · ${m.message}`}

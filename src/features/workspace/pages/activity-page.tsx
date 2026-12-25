@@ -1,11 +1,12 @@
 import { CheckCircle2, XCircle } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { FilterBar } from "@/shared/components/filter-bar";
 import { PageHeader } from "@/shared/components/page-header";
 import { PaginationBar } from "@/shared/components/pagination-bar";
 import { TableFrame } from "@/shared/components/panel";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/components/states";
+import { useListParams } from "@/shared/hooks/use-list-params";
 import { formatDateTime, formatRelative, plural } from "@/shared/lib/format";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 
@@ -65,6 +66,9 @@ const RANGES = [
   ["all", "All time"],
 ] as const;
 type Range = (typeof RANGES)[number][0];
+const DEFAULT_RANGE: Range = "30";
+
+const SORTS = ["-createdAt"] as const;
 
 const RESOURCE_LABELS: Record<string, string> = {
   project: "project",
@@ -114,17 +118,15 @@ const sinceDays = (days: Range): string | undefined => {
 
 /** Client Admin: what happened in this workspace, newest first (read-only audit history). */
 export const ActivityPage = () => {
-  const [action, setAction] = useState<string>("all");
-  const [range, setRange] = useState<Range>("30");
-  const [page, setPage] = useState(1);
+  const { params, page, setPage, setFilter } = useListParams({ sorts: SORTS });
+  const action = ACTION_FILTERS.find(([value]) => value === params.get("action"))?.[0] ?? "all";
+  const range = RANGES.find(([value]) => value === params.get("range"))?.[0] ?? DEFAULT_RANGE;
   const from = useMemo(() => sinceDays(range), [range]);
 
   const { data, isLoading, isFetching, error, refetch } = useActivityQuery(
     { page, from, ...(action !== "all" && { action }) },
     { refetchOnMountOrArgChange: true },
   );
-
-  useEffect(() => setPage(1), [action, range]);
 
   const filtered = action !== "all" || range !== "all";
 
@@ -135,7 +137,7 @@ export const ActivityPage = () => {
         description="A record of changes to your workspace: who did what, and when. It can't be edited."
       />
       <FilterBar count={data && plural(data.meta.total, "event")}>
-        <Select value={action} onValueChange={setAction}>
+        <Select value={action} onValueChange={(v) => setFilter({ action: v === "all" ? undefined : v })}>
           <SelectTrigger className="w-full sm:w-56" aria-label="Type of activity">
             <SelectValue />
           </SelectTrigger>
@@ -147,7 +149,10 @@ export const ActivityPage = () => {
             ))}
           </SelectContent>
         </Select>
-        <Select value={range} onValueChange={(v) => setRange(v as Range)}>
+        <Select
+          value={range}
+          onValueChange={(v) => setFilter({ range: v === DEFAULT_RANGE ? undefined : v })}
+        >
           <SelectTrigger className="w-full sm:w-44" aria-label="Time period">
             <SelectValue />
           </SelectTrigger>

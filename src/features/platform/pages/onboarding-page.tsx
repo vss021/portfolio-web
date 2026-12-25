@@ -28,7 +28,7 @@ const ALL = "all";
  */
 export const OnboardingPage = () => {
   const list = useListParams({ sorts: LEAD_SORTS });
-  const { params, update, search, setSearch, q, page, setPage, sort, setSort } = list;
+  const { params, update, openPanel, closePanel, search, setSearch, q, page, setPage, sort, setSort } = list;
   const view: View = params.get("view") === "table" ? "table" : "board";
   const stage = parseStage(params.get("stage"));
   const openLeadId = params.get("lead") ?? undefined;
@@ -39,11 +39,12 @@ export const OnboardingPage = () => {
   const table = useLeadsQuery({ q, stage, page, sort, limit: 25 }, { skip: view !== "table" });
 
   const onMove = (lead: Lead, to: LeadStage) => setMoving({ lead, to });
-  const openLead = (lead: Lead) => update({ lead: lead._id });
+  const openLead = (lead: Lead) => openPanel("lead", lead._id);
 
   const copyBookingLink = async () => {
-    const ok = await copyToClipboard(`${window.location.origin}/booking`);
-    if (ok) toast.success("Booking link copied");
+    const url = `${window.location.origin}/booking`;
+    if (await copyToClipboard(url)) toast.success("Booking link copied");
+    else toast.error(`Couldn't copy the link. Copy it from here: ${url}`);
   };
 
   return (
@@ -126,7 +127,7 @@ export const OnboardingPage = () => {
         </TabsContent>
       </Tabs>
 
-      <LeadDrawer leadId={openLeadId} onClose={() => update({ lead: undefined })} onMove={onMove} />
+      <LeadDrawer leadId={openLeadId} onClose={() => closePanel("lead")} onMove={onMove} />
       <StageDialog lead={moving?.lead} to={moving?.to} onClose={() => setMoving(undefined)} />
     </div>
   );

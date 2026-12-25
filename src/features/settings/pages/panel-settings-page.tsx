@@ -10,6 +10,7 @@ import { OptionGroup } from "@/shared/components/option-group";
 import { PageHeader } from "@/shared/components/page-header";
 import { ACCENTS, DEFAULT_PREFERENCES, type PanelPreferences } from "@/shared/config/panel-preferences";
 import { useEditMode } from "@/shared/hooks/use-edit-mode";
+import { useRovingRadio } from "@/shared/hooks/use-roving-radio";
 import { formatDateTime } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
@@ -29,6 +30,40 @@ export interface LandingOption {
 
 const isSame = (a: PanelPreferences, b: PanelPreferences) =>
   (Object.keys(a) as (keyof PanelPreferences)[]).every((k) => a[k] === b[k]);
+
+const ACCENT_VALUES = ACCENTS.map((a) => a.value);
+
+const AccentPicker = ({
+  value,
+  onChange,
+}: {
+  value: PanelPreferences["accent"];
+  onChange: (value: PanelPreferences["accent"]) => void;
+}) => {
+  const radio = useRovingRadio(ACCENT_VALUES, value, onChange);
+  return (
+    <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap gap-3">
+      {ACCENTS.map((accent, i) => {
+        const checked = accent.value === value;
+        return (
+          <button
+            key={accent.value}
+            {...radio(i)}
+            aria-label={accent.label}
+            title={accent.label}
+            className={cn(
+              "flex h-9 w-9 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              checked && "ring-2 ring-foreground",
+            )}
+            style={{ background: accent.swatch }}
+          >
+            {checked && <span className="h-2.5 w-2.5 rounded-full bg-white" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 /**
  * /dashboard/settings/panel: per-user panel customisation. Every change
@@ -156,29 +191,7 @@ export const PanelSettingsPage = ({ landingOptions = [] }: { landingOptions?: La
                 </Setting>
 
                 <Setting label="Accent colour" hint="Buttons, links, focus rings and highlights.">
-                  <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap gap-3">
-                    {ACCENTS.map((accent) => {
-                      const checked = draft.accent === accent.value;
-                      return (
-                        <button
-                          key={accent.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={checked}
-                          aria-label={accent.label}
-                          title={accent.label}
-                          onClick={() => set("accent", accent.value)}
-                          className={cn(
-                            "flex h-9 w-9 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            checked && "ring-2 ring-foreground",
-                          )}
-                          style={{ background: accent.swatch }}
-                        >
-                          {checked && <span className="h-2.5 w-2.5 rounded-full bg-white" />}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <AccentPicker value={draft.accent} onChange={(v) => set("accent", v)} />
                 </Setting>
 
                 <div className="grid gap-6 md:grid-cols-2">

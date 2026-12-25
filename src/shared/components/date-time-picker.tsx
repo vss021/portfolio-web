@@ -1,5 +1,13 @@
 import { CalendarDays, Clock, X } from "lucide-react";
-import { type ButtonHTMLAttributes, forwardRef, useEffect, useId, useMemo, useState } from "react";
+import {
+  type ButtonHTMLAttributes,
+  forwardRef,
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from "react";
 
 import { userTimezone } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
@@ -44,6 +52,28 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
 const longDateLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" });
 const timeLabel = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+/**
+ * Arrow keys, Home and End move through the bookable slots; up and down stay
+ * in the same column. Moving does not choose, because choosing closes the picker.
+ */
+const moveBetweenSlots = (e: KeyboardEvent<HTMLElement>) => {
+  const slots = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("[role=option]:enabled")];
+  const i = slots.findIndex((slot) => slot === document.activeElement);
+  if (i < 0) return;
+  const sameColumn = (slot: HTMLButtonElement) => slot.offsetLeft === slots[i]!.offsetLeft;
+  const targets: Record<string, HTMLButtonElement | undefined> = {
+    ArrowRight: slots[i + 1],
+    ArrowLeft: slots[i - 1],
+    ArrowDown: slots.slice(i + 1).find(sameColumn),
+    ArrowUp: slots.slice(0, i).reverse().find(sameColumn),
+    Home: slots[0],
+    End: slots[slots.length - 1],
+  };
+  if (!(e.key in targets)) return;
+  e.preventDefault();
+  targets[e.key]?.focus();
+};
 
 /** Calendar on the left; time slots of the chosen day plus a custom time on the right. */
 const DateTimePanel = ({
@@ -96,6 +126,11 @@ const DateTimePanel = ({
     }
     return result;
   }, [day, startHour, endHour, stepMinutes, leadMinutes]);
+
+  // One tab stop for the whole list: the slot last moved to, else the chosen one, else the first free one.
+  const [focusedSlot, setFocusedSlot] = useState<number>();
+  const free = slots.filter((s) => !s.disabled).map((s) => s.at.getTime());
+  const tabStop = [focusedSlot, selectedTime].find((t) => t !== undefined && free.includes(t)) ?? free[0];
 
   const noSlotsLeft = slots.length > 0 && slots.every((s) => s.disabled);
 
@@ -161,6 +196,7 @@ const DateTimePanel = ({
               <div
                 role="listbox"
                 aria-label="Time slots"
+                onKeyDown={moveBetweenSlots}
                 className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2"
               >
                 {slots.map(({ at, disabled }) => {
@@ -172,6 +208,8 @@ const DateTimePanel = ({
                       size="sm"
                       role="option"
                       aria-selected={active}
+                      tabIndex={at.getTime() === tabStop ? 0 : -1}
+                      onFocus={() => setFocusedSlot(at.getTime())}
                       variant={active ? "default" : "outline"}
                       disabled={disabled}
                       onClick={() => pick(at)}

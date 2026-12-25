@@ -6,7 +6,8 @@ import {
   type DragStartEvent,
   type KeyboardCoordinateGetter,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useDraggable,
   useDroppable,
   useSensor,
@@ -84,7 +85,7 @@ const DraggableCard = ({ lead, onOpen }: { lead: Lead; onOpen: (lead: Lead) => v
       }}
       aria-label={`${lead.name}, ${STAGES[lead.stage].label}. Press Enter to open, Space to move.`}
       className={cn(
-        "cursor-grab touch-none p-3 shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing",
+        "cursor-grab touch-manipulation select-none p-3 shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing",
         isDragging && "opacity-30",
       )}
     >
@@ -233,7 +234,9 @@ const DragBoard = ({
   const [dragging, setDragging] = useState<Lead>();
   const sensors = useSensors(
     // A small distance threshold keeps plain clicks working (open the drawer).
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // On touch screens a swipe scrolls the board, so a drag starts by holding the card.
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: nextColumn }),
   );
   const targets = useMemo(() => (dragging ? allowedTargets(dragging) : []), [dragging]);

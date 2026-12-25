@@ -1,5 +1,6 @@
-import { type KeyboardEvent, type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
 
+import { useRovingRadio } from "@/shared/hooks/use-roving-radio";
 import { cn } from "@/shared/lib/utils";
 
 export interface Option<T extends string> {
@@ -31,16 +32,11 @@ export const OptionGroup = <T extends string>({
   variant = "segmented",
   className,
 }: OptionGroupProps<T>) => {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-
-  const onKeyDown = (e: KeyboardEvent, index: number) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const next = (index + step + options.length) % options.length;
-    onChange(options[next]!.value);
-    refs.current[next]?.focus();
-  };
+  const radio = useRovingRadio(
+    options.map((o) => o.value),
+    value,
+    onChange,
+  );
 
   return (
     <div
@@ -58,15 +54,7 @@ export const OptionGroup = <T extends string>({
         return (
           <button
             key={option.value}
-            ref={(el) => {
-              refs.current[i] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            tabIndex={checked ? 0 : -1}
-            onClick={() => onChange(option.value)}
-            onKeyDown={(e) => onKeyDown(e, i)}
+            {...radio(i)}
             className={cn(
               "text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               variant === "segmented"

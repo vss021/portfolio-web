@@ -51,7 +51,7 @@ export const TenantsPage = () => {
   const canRotate = can(PERMISSIONS.TENANT_KEY_ROTATE);
 
   const list = useListParams({ sorts: TENANT_SORTS });
-  const { params, update, search, setSearch, q, page, setPage, sort, setSort } = list;
+  const { params, update, openPanel, closePanel, search, setSearch, q, page, setPage, sort, setSort } = list;
   const status = parseStatus(params.get("status"));
   const openTenantId = params.get("tenant") ?? undefined;
   const filtered = Boolean(q || status);
@@ -66,7 +66,7 @@ export const TenantsPage = () => {
   const [statusTarget, setStatusTarget] = useState<StatusTarget>();
   const [rotating, setRotating] = useState<Pick<PlatformTenant, "_id" | "name">>();
 
-  const openTenant = (id: string) => update({ tenant: id });
+  const openTenant = (id: string) => openPanel("tenant", id);
   const clearFilters = () => {
     setSearch("");
     update({ q: undefined, status: undefined, page: undefined });
@@ -156,14 +156,17 @@ export const TenantsPage = () => {
               {data.items.map((tenant) => (
                 <TableRow key={tenant._id} className="relative">
                   <TableCell>
+                    {/* Breaks long names: a table cell would otherwise grow past the screen. */}
                     <button
                       type="button"
                       onClick={() => openTenant(tenant._id)}
-                      className="text-left font-medium before:absolute before:inset-0 before:content-[''] hover:underline focus-visible:outline-none focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
+                      className="text-left font-medium [overflow-wrap:anywhere] before:absolute before:inset-0 before:content-[''] hover:underline focus-visible:outline-none focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
                     >
                       {tenant.name}
                     </button>
-                    <p className="font-code text-xs text-muted-foreground">{tenant.slug}</p>
+                    <p className="font-code text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                      {tenant.slug}
+                    </p>
                     {tenant.suspensionReason && tenant.status === "suspended" && (
                       <p className="mt-1 text-xs text-warning">{tenant.suspensionReason}</p>
                     )}
@@ -229,7 +232,7 @@ export const TenantsPage = () => {
 
       <TenantDrawer
         tenantId={openTenantId}
-        onClose={() => update({ tenant: undefined })}
+        onClose={() => closePanel("tenant")}
         onChangeStatus={setStatusTarget}
         onRotateKey={setRotating}
       />

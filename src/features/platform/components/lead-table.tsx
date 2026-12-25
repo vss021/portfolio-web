@@ -121,12 +121,13 @@ export const LeadTable = ({
               // reader users get one focusable, named control per lead.
               <TableRow key={lead._id} className="relative cursor-pointer">
                 <TableCell>
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-2 font-medium">
+                  {/* A table cell grows to fit its text, so truncating needs a maximum width. */}
+                  <div className="max-w-[11rem] sm:max-w-xs xl:max-w-md">
+                    <p className="flex flex-wrap items-center gap-2 font-medium">
                       <button
                         type="button"
                         onClick={() => onOpen(lead)}
-                        className="text-left before:absolute before:inset-0 before:content-[''] hover:underline focus-visible:outline-none focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
+                        className="text-left [overflow-wrap:anywhere] before:absolute before:inset-0 before:content-[''] hover:underline focus-visible:outline-none focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
                       >
                         {lead.name}
                       </button>
@@ -136,7 +137,10 @@ export const LeadTable = ({
                         </Badge>
                       )}
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p
+                      title={`${lead.portfolioName} · ${lead.email}`}
+                      className="truncate text-xs text-muted-foreground"
+                    >
                       {lead.portfolioName} · {lead.email}
                     </p>
                   </div>

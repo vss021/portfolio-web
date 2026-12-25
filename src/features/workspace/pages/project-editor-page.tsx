@@ -150,7 +150,7 @@ export const ProjectEditorPage = () => {
   useEffect(() => {
     if (!wantsEdit || !loadedId) return;
     resetMode(true);
-    setParams({}, { replace: true });
+    setParams({}, { replace: true, preventScrollReset: true });
   }, [wantsEdit, loadedId, resetMode, setParams]);
 
   if (!isNew && existing.isLoading) return <LoadingState />;

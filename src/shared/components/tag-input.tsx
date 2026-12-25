@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 
 import { cn } from "@/shared/lib/utils";
+import { useFieldAria } from "@/shared/ui/form-field-context";
 
 /**
  * A list of short text items edited as chips. Enter (or comma) adds the typed
@@ -26,10 +27,12 @@ export const TagInput = ({
   invalid?: boolean;
 }) => {
   const [draft, setDraft] = useState("");
+  const full = value.length >= max;
+  const aria = useFieldAria(id, { "aria-invalid": invalid });
 
   const add = () => {
     const item = draft.trim();
-    if (!item || value.length >= max) return;
+    if (!item || full) return;
     if (!value.some((v) => v.toLowerCase() === item.toLowerCase())) onChange([...value, item]);
     setDraft("");
   };
@@ -45,9 +48,9 @@ export const TagInput = ({
 
   return (
     <div
-      aria-invalid={invalid}
       className={cn(
-        "flex min-h-10 w-full flex-wrap items-center gap-2 rounded-md border border-input bg-background px-2 py-1.5 text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 aria-[invalid=true]:border-destructive",
+        "flex min-h-10 w-full flex-wrap items-center gap-2 rounded-md border border-input bg-background px-2 py-1.5 text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
+        invalid && "border-destructive",
       )}
     >
       {value.map((item, i) => (
@@ -73,9 +76,12 @@ export const TagInput = ({
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={onKeyDown}
         onBlur={add}
-        placeholder={value.length >= max ? `Up to ${max} items` : placeholder}
-        disabled={value.length >= max}
-        className="h-7 min-w-[10rem] flex-1 bg-transparent px-1 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+        placeholder={full ? `Up to ${max} items` : placeholder}
+        // Not disabled: the field stays reachable, and Backspace still removes the last item.
+        readOnly={full}
+        aria-invalid={invalid}
+        {...aria}
+        className="h-7 min-w-[10rem] flex-1 bg-transparent px-1 outline-none placeholder:text-muted-foreground read-only:cursor-default disabled:cursor-not-allowed"
       />
     </div>
   );
