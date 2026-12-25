@@ -207,7 +207,7 @@ const EarlierProject = ({
   </li>
 );
 
-const PHONE_PREVIEW = 3;
+const PREVIEW = 3;
 /** The list as the visitor left it, so Back from a project finds the same page. */
 const lastView = { filter: "All", expanded: false };
 
@@ -245,19 +245,19 @@ const EarlierProjects = ({ projects }: { projects: PublicProject[] }) => {
       </div>
       <ul className="mt-6 border-b">
         {shown.map((project, i) => (
-          // Phones show the first few until "Show all"; wider screens always show every row.
+          // The first few until "Show all", so a long list doesn't bury the sections after it.
           <EarlierProject
             key={project._id}
             project={project}
-            className={!expanded && i >= PHONE_PREVIEW ? "hidden md:grid" : undefined}
+            className={!expanded && i >= PREVIEW ? "hidden" : undefined}
           />
         ))}
       </ul>
-      {!expanded && shown.length > PHONE_PREVIEW && (
+      {!expanded && shown.length > PREVIEW && (
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="mt-4 inline-flex min-h-11 items-center gap-1.5 font-medium underline decoration-primary decoration-2 underline-offset-4 md:hidden"
+          className="mt-4 inline-flex min-h-11 items-center gap-1.5 font-medium underline decoration-primary decoration-2 underline-offset-4"
         >
           Show all {shown.length} <ChevronDown aria-hidden className="h-4 w-4" />
         </button>
@@ -458,7 +458,7 @@ export const TimelineSection = ({ eyebrow }: { eyebrow?: string }) => {
   );
 };
 
-// ── Skills (shown inside About) ────────────────────────────────────────────
+// ── Skills ─────────────────────────────────────────────────────────────────
 
 /** Tiers by self-rated proficiency, each with a plain-language meaning. */
 const SKILL_TIERS = [
@@ -502,16 +502,16 @@ const TierRow = ({
 }) => (
   <div id={id} className="grid scroll-mt-24 gap-4 border-t py-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8">
     <div className={cn(featured && "border-l-[3px] border-l-primary pl-3")}>
-      <h4 className="font-semibold">
+      <h3 className="font-semibold">
         {title} <span className="font-normal tabular-nums text-muted-foreground">({count})</span>
-      </h4>
+      </h3>
       <p className="text-sm text-muted-foreground">{note}</p>
     </div>
     <ul className="flex flex-wrap content-start gap-2">{children}</ul>
   </div>
 );
 
-export const SkillsBlock = () => {
+export const SkillsSection = ({ eyebrow }: { eyebrow?: string }) => {
   const { data, isLoading, isError } = useSkillsQuery();
   const tools = useToolsQuery();
   const skills = data?.items ?? [];
@@ -530,14 +530,15 @@ export const SkillsBlock = () => {
     .join(" · ");
 
   return (
-    <div id="skills" className="mt-20 scroll-mt-24">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h3 className="text-[1.375rem] font-semibold leading-[1.3]">Skills &amp; tools</h3>
-        {summary && <p className="text-sm tabular-nums text-muted-foreground">{summary}</p>}
-      </div>
-      {isLoading && <Skeleton className="mt-6 h-40 w-full" />}
+    <SiteSection
+      id="skills"
+      title="Skills & tools"
+      {...(eyebrow && { eyebrow })}
+      {...(summary && { intro: summary })}
+    >
+      {isLoading && <Skeleton className="h-40 w-full" />}
       {isError && <SectionError what="skills" />}
-      <div className="mt-6 border-b">
+      <div className="border-b">
         {tiers.map((tier, i) => (
           <TierRow
             key={tier.title}
@@ -559,7 +560,7 @@ export const SkillsBlock = () => {
           </TierRow>
         )}
       </div>
-    </div>
+    </SiteSection>
   );
 };
 

@@ -1,11 +1,11 @@
 import type { PublicProfile } from "../api";
 import { ProfileResponse } from "../components/profile-response";
 import { SiteSection } from "../components/site-section";
-import { CodingLinks, SkillsBlock } from "./content-sections";
+import { CodingLinks } from "./content-sections";
 
 /**
  * "How I work": the owner's own words beside the live API response this page
- * is built from, then the toolset. Coding-practice profiles are one line here;
+ * is built from. Coding-practice profiles are one line here;
  * their total is already in the hero's proof strip.
  */
 export const AboutSection = ({
@@ -39,7 +39,6 @@ export const AboutSection = ({
           </aside>
         )}
       </div>
-      <SkillsBlock />
     </SiteSection>
   );
 };

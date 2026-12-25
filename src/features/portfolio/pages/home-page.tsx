@@ -5,7 +5,7 @@ import { useProfileQuery } from "../api";
 import { useDocumentMeta, useSiteSections } from "../lib/site-profile";
 import { AboutSection } from "../sections/about-section";
 import { ContactSection } from "../sections/contact-section";
-import { ProjectsSection, TimelineSection } from "../sections/content-sections";
+import { ProjectsSection, SkillsSection, TimelineSection } from "../sections/content-sections";
 import { HeroSection } from "../sections/hero-section";
 
 /** "01 / Work": numbered from what's actually on the page, so the sequence never skips. */
@@ -14,8 +14,8 @@ const eyebrows = (names: string[]) =>
 
 /**
  * "/": the tenant's public portfolio, identified by VITE_PUBLIC_PORTFOLIO_KEY.
- * Order follows what a recruiter checks: who → what I've built → where →
- * how I work → contact.
+ * Order follows what a recruiter checks: who → where they've worked → what
+ * they've built → whether the stack fits → how they work → contact.
  */
 export const HomePage = () => {
   const {
@@ -43,9 +43,13 @@ export const HomePage = () => {
   }
 
   const n = eyebrows(
-    [sections.projects && "Work", sections.experience && "Experience", "About", "Contact"].filter(
-      (s): s is string => Boolean(s),
-    ),
+    [
+      sections.experience && "Experience",
+      sections.projects && "Work",
+      sections.skills && "Skills",
+      "About",
+      "Contact",
+    ].filter((s): s is string => Boolean(s)),
   );
 
   return (
@@ -54,8 +58,9 @@ export const HomePage = () => {
       {/* After the hero, so they aren't pushed down as it loads. Their data is already being fetched (useSiteSections). */}
       {profile && (
         <>
-          {sections.projects && <ProjectsSection eyebrow={n.Work} />}
           {sections.experience && <TimelineSection eyebrow={n.Experience} />}
+          {sections.projects && <ProjectsSection eyebrow={n.Work} />}
+          {sections.skills && <SkillsSection eyebrow={n.Skills} />}
           <AboutSection profile={profile} eyebrow={n.About} />
           <ContactSection profile={profile} eyebrow={n.Contact} />
         </>

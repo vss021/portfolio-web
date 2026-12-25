@@ -6,7 +6,7 @@ import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/misc";
 
 import type { PublicProfile } from "../api";
-import { useFacts } from "../lib/content";
+import { useCurrentJob, useFacts } from "../lib/content";
 import { portrait } from "../lib/images";
 import { pitchOf, roleOf } from "../lib/site-meta";
 import { initialsOf } from "../lib/site-profile";
@@ -72,6 +72,15 @@ const ProofStrip = () => {
         </div>
       ))}
     </dl>
+  );
+};
+
+/** Where they work now: the first thing a recruiter looks for. Holds its line while loading. */
+const CurrentJob = () => {
+  const job = useCurrentJob();
+  if (job === null) return null;
+  return (
+    <p className="mb-3 min-h-6 font-medium">{job && `Now at ${job.organization}, since ${job.since}`}</p>
   );
 };
 
@@ -155,6 +164,7 @@ export const HeroSection = ({
           </div>
 
           <div className="[grid-area:body]">
+            <CurrentJob />
             {pitch && <p className="max-w-[60ch] text-lg leading-relaxed text-muted-foreground">{pitch}</p>}
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">

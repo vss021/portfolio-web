@@ -13,10 +13,11 @@ import { useSiteSections } from "../lib/site-profile";
 import { SiteMonogram } from "./site-monogram";
 import { ThemeToggle } from "./theme-toggle";
 
-// Page order. Skills and coding practice live inside About; Work is the #projects section.
+// Page order (home-page.tsx). Coding practice lives inside About; Work is the #projects section.
 const SECTIONS = [
-  { id: "projects", label: "Work", key: "projects" },
   { id: "experience", label: "Experience", key: "experience" },
+  { id: "projects", label: "Work", key: "projects" },
+  { id: "skills", label: "Skills", key: "skills" },
   { id: "about", label: "About", key: "about" },
   { id: "contact", label: "Contact", key: "about" },
 ] as const;

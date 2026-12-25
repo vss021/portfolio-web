@@ -89,6 +89,16 @@ const experienceYears = (items: PublicTimeline[]): string | null => {
   return halfYears > 0 ? `${halfYears}+` : null;
 };
 
+/** The job held now: `undefined` while loading, `null` when there isn't one to show. */
+export const useCurrentJob = (): { organization: string; since: string } | null | undefined => {
+  const { data, isLoading } = useTimelinesQuery();
+  if (isLoading) return undefined;
+  const job = data?.items.find((t) => isExperience(t) && isCurrent(t) && t.organization);
+  // "Acme, Pune" → "Acme": the full place is in the Experience section.
+  const organization = job?.organization?.split(",")[0]?.trim();
+  return job && organization ? { organization, since: job.timeline.from } : null;
+};
+
 export interface Fact {
   value: string;
   label: string;

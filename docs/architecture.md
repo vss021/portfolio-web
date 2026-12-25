@@ -181,6 +181,7 @@ Every "details" view uses `shared/components/detail-panel.tsx`:
 
 ## Public site
 
+- **Section order**: Experience, Work, Skills, About, Contact (`home-page.tsx`; the menu in `site-header.tsx` must match). Sections with nothing published are left out and the numbering closes up.
 - **Scrolling and focus**: `app/hooks/use-site-scroll.ts` handles new pages, `#section` links, Back/Forward and reload for every public page. Pages don't scroll themselves. Public data stays cached for the visit, so Back finds the page at its full height.
 - **Link previews**: `build/link-preview.ts` reads the live profile during `npm run build` and writes the description and Open Graph tags into `index.html`, because preview crawlers don't run JavaScript. Rebuild after changing the profile. Every page, including project pages, shares the same preview. If the API can't be reached, the build warns and carries on without the tags.
 - **Images**: use `fitted`/`fittedSet`/`portrait` from `features/portfolio/lib/images.ts`, never the original upload.
