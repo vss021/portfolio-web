@@ -1,0 +1,5 @@
+# Netlify: this is a single-page app. Real files (JS, CSS, images) are served
+# as usual; every other path (/login, /dashboard/..., /project/...) gets
+# index.html with a 200, and React Router shows the right page or the app's
+# own 404.
+/*    /index.html   200
