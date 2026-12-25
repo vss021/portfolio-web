@@ -7,6 +7,8 @@ export interface PublicProfile {
   headline?: string;
   titles?: string[];
   aboutMe?: string;
+  /** What the owner offers clients, in display order. Missing until they add one. */
+  services?: { title: string; description?: string }[];
   avatar?: MediaFile;
   resume?: MediaFile;
   portfolioURL?: string;

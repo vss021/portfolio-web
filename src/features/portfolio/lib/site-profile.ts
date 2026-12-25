@@ -5,6 +5,7 @@ import { env } from "@/shared/config/env";
 import {
   type PublicProfile,
   useCodingPlatformsQuery,
+  useProfileQuery,
   useProjectsQuery,
   useSkillsQuery,
   useTimelinesQuery,
@@ -61,6 +62,7 @@ export const useDocumentMeta = (
  */
 export const useSiteSections = () => {
   const skip = { skip: !env.portfolioKey };
+  const { data: profile } = useProfileQuery(undefined, skip);
   const timelines = useTimelinesQuery(undefined, skip);
   const projects = useProjectsQuery(undefined, skip);
   const skills = useSkillsQuery(undefined, skip);
@@ -75,5 +77,7 @@ export const useSiteSections = () => {
     projects: has(projects),
     skills: has(skills) || has(tools),
     coding: has(platforms),
+    // Optional extra, so it counts only once it's known to be there.
+    services: (profile?.services?.length ?? 0) > 0,
   };
 };

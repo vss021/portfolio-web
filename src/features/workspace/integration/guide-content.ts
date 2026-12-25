@@ -61,6 +61,12 @@ export const ENDPOINTS: Endpoint[] = [
         note: "Plain text; a blank line separates paragraphs",
         optional: true,
       },
+      {
+        name: "services[].title, services[].description",
+        type: "string",
+        note: "What you can help clients with; the description can be empty",
+        optional: true,
+      },
       { name: "avatar.url", type: "string", note: "Profile photo", optional: true },
       { name: "resume.url", type: "string", note: "Résumé file", optional: true },
       {

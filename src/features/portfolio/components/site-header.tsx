@@ -19,6 +19,7 @@ const SECTIONS = [
   { id: "projects", label: "Work", key: "projects" },
   { id: "skills", label: "Skills", key: "skills" },
   { id: "about", label: "About", key: "about" },
+  { id: "services", label: "Services", key: "services" },
   { id: "contact", label: "Contact", key: "about" },
 ] as const;
 

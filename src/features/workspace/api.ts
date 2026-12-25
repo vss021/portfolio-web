@@ -90,6 +90,7 @@ export interface Profile {
   headline?: string;
   titles?: string[];
   aboutMe?: string;
+  services?: { title: string; description?: string }[];
   contactEmail?: string;
   phone?: string;
   showContactDetails: boolean;

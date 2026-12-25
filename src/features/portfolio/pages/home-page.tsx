@@ -7,6 +7,7 @@ import { AboutSection } from "../sections/about-section";
 import { ContactSection } from "../sections/contact-section";
 import { ProjectsSection, SkillsSection, TimelineSection } from "../sections/content-sections";
 import { HeroSection } from "../sections/hero-section";
+import { ServicesSection } from "../sections/services-section";
 
 /** "01 / Work": numbered from what's actually on the page, so the sequence never skips. */
 const eyebrows = (names: string[]) =>
@@ -15,7 +16,8 @@ const eyebrows = (names: string[]) =>
 /**
  * "/": the tenant's public portfolio, identified by VITE_PUBLIC_PORTFOLIO_KEY.
  * Order follows what a recruiter checks: who → where they've worked → what
- * they've built → whether the stack fits → how they work → contact.
+ * they've built → whether the stack fits → how they work →
+ * what they can do for a client → contact.
  */
 export const HomePage = () => {
   const {
@@ -48,6 +50,7 @@ export const HomePage = () => {
       sections.projects && "Work",
       sections.skills && "Skills",
       "About",
+      sections.services && "Services",
       "Contact",
     ].filter((s): s is string => Boolean(s)),
   );
@@ -62,6 +65,7 @@ export const HomePage = () => {
           {sections.projects && <ProjectsSection eyebrow={n.Work} />}
           {sections.skills && <SkillsSection eyebrow={n.Skills} />}
           <AboutSection profile={profile} eyebrow={n.About} />
+          {sections.services && <ServicesSection services={profile.services ?? []} eyebrow={n.Services} />}
           <ContactSection profile={profile} eyebrow={n.Contact} />
         </>
       )}
