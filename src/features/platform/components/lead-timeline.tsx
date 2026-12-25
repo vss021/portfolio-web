@@ -13,7 +13,7 @@ import {
   Trash2,
   Video,
 } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useCallback, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import { toast } from "react-toastify";
 
 import { getErrorMessage } from "@/shared/api/errors";
@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { DiscardChangesDialog, EditActions } from "@/shared/components/edit-mode";
 import { OptionGroup } from "@/shared/components/option-group";
 import { UserAvatar } from "@/shared/components/user-avatar";
+import { unsavedChanges } from "@/shared/hooks/unsaved-changes";
 import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
@@ -53,7 +54,8 @@ const MAX_LENGTH = { activity: 2000, note: 5000 };
 
 /**
  * Text box + footer used by BOTH tabs, so logging an activity and writing a
- * note look and behave the same. Ctrl/⌘ + Enter submits.
+ * note look and behave the same. Ctrl/⌘ + Enter submits. Closing the lead or
+ * leaving the page with text still in the box asks first.
  */
 const Composer = ({
   placeholder,
@@ -72,6 +74,13 @@ const Composer = ({
 }) => {
   const [text, setText] = useState("");
   const trimmed = text.trim();
+  const id = useId();
+  const unsaved = Boolean(trimmed);
+
+  useEffect(() => {
+    unsavedChanges.set(id, unsaved);
+    return () => unsavedChanges.set(id, false);
+  }, [id, unsaved]);
 
   const submit = async () => {
     if (!trimmed || loading) return;

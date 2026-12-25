@@ -4,7 +4,9 @@ import { toast } from "react-toastify";
 
 import { getErrorMessage, getFieldErrors } from "@/shared/api/errors";
 import { DateTimePicker } from "@/shared/components/date-time-picker";
+import { DiscardChangesDialog } from "@/shared/components/edit-mode";
 import { FormField } from "@/shared/components/form-field";
+import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { supportedTimeZones, userTimezone } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import {
@@ -76,12 +78,27 @@ export const DemoDialog = ({ lead, action, onClose }: DemoDialogProps) => {
   const copy = COPY[action];
   const isSchedule = action === "schedule";
 
-  const [scheduledAt, setScheduledAt] = useState(lead.demo?.scheduledAt ?? "");
-  const [timezone, setTimezone] = useState(lead.demo?.timezone ?? userTimezone());
-  const [meetingUrl, setMeetingUrl] = useState(lead.demo?.meetingUrl ?? "");
-  const [outcome, setOutcome] = useState(action === "completed" ? (lead.demo?.outcome ?? "") : "");
+  const [initial] = useState(() => ({
+    scheduledAt: lead.demo?.scheduledAt ?? "",
+    timezone: lead.demo?.timezone ?? userTimezone(),
+    meetingUrl: lead.demo?.meetingUrl ?? "",
+    outcome: action === "completed" ? (lead.demo?.outcome ?? "") : "",
+  }));
+  const [scheduledAt, setScheduledAt] = useState(initial.scheduledAt);
+  const [timezone, setTimezone] = useState(initial.timezone);
+  const [meetingUrl, setMeetingUrl] = useState(initial.meetingUrl);
+  const [outcome, setOutcome] = useState(initial.outcome);
   const [error, setError] = useState<string>();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const dirty =
+    scheduledAt !== initial.scheduledAt ||
+    timezone !== initial.timezone ||
+    meetingUrl !== initial.meetingUrl ||
+    outcome !== initial.outcome;
+  const mode = useEditMode({ dirty, onDiscard: onClose, startEditing: true });
+  /** Cancel, Esc, the X and clicking outside: asks first when something was changed. */
+  const close = () => !isLoading && mode.guard();
 
   const zones = supportedTimeZones();
   const emailsProspect =
@@ -107,6 +124,7 @@ export const DemoDialog = ({ lead, action, onClose }: DemoDialogProps) => {
 
     try {
       await updateLead({ id: lead._id, demo }).unwrap();
+      mode.done();
       toast.success(
         isSchedule ? "Demo details saved" : `Demo marked as ${copy.submit.replace(/^Mark /, "")}`,
       );
@@ -121,7 +139,7 @@ export const DemoDialog = ({ lead, action, onClose }: DemoDialogProps) => {
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className={isSchedule ? "max-w-2xl" : undefined}>
         <DialogHeader>
           <DialogTitle>{copy.title}</DialogTitle>
@@ -222,7 +240,7 @@ export const DemoDialog = ({ lead, action, onClose }: DemoDialogProps) => {
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={close} disabled={isLoading}>
             {action === "cancelled" ? "Keep demo" : "Cancel"}
           </Button>
           <Button
@@ -233,6 +251,7 @@ export const DemoDialog = ({ lead, action, onClose }: DemoDialogProps) => {
             {copy.submit}
           </Button>
         </DialogFooter>
+        <DiscardChangesDialog {...mode.discardDialog} />
       </DialogContent>
     </Dialog>
   );

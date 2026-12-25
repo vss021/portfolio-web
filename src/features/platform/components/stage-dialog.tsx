@@ -1,10 +1,12 @@
 import { Mail } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "react-toastify";
 
 import { getErrorMessage } from "@/shared/api/errors";
 import { DateTimePicker } from "@/shared/components/date-time-picker";
+import { DiscardChangesDialog } from "@/shared/components/edit-mode";
 import { FormField } from "@/shared/components/form-field";
+import { useEditMode } from "@/shared/hooks/use-edit-mode";
 import { userTimezone } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import {
@@ -30,35 +32,45 @@ interface StageDialogProps {
 
 /**
  * Collects exactly what the target stage requires (PRD §4.2) and moves the
- * lead. Used by the kanban drop, the table and the lead drawer.
+ * lead. Used by the kanban drop, the table and the lead drawer. The form lives
+ * in a child keyed by lead and target, so each opening starts fresh but a
+ * background refetch of the same lead never wipes what the admin is typing.
  */
-export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
-  const leadId = lead?._id;
+export const StageDialog = ({ lead, to, onClose }: StageDialogProps) =>
+  lead && to ? <StageDialogBody key={`${lead._id}-${to}`} lead={lead} to={to} onClose={onClose} /> : null;
+
+/** The saved demo time, or the time the prospect asked for (if still ahead). */
+const initialDemoTime = (lead: Lead) => {
+  const at = lead.demo?.scheduledAt ?? lead.preferredDemoAt;
+  return at && new Date(at).getTime() > Date.now() ? at : "";
+};
+
+const StageDialogBody = ({ lead, to, onClose }: { lead: Lead; to: LeadStage; onClose: () => void }) => {
   const [changeStage, { isLoading }] = useChangeLeadStageMutation();
-  const [note, setNote] = useState("");
-  const [reason, setReason] = useState("");
-  const [scheduledAt, setScheduledAt] = useState("");
-  const [meetingUrl, setMeetingUrl] = useState("");
-  const [outcome, setOutcome] = useState("");
+  const [initial] = useState(() => ({
+    note: "",
+    reason: "",
+    scheduledAt: initialDemoTime(lead),
+    meetingUrl: lead.demo?.meetingUrl ?? "",
+    outcome: lead.demo?.outcome ?? "",
+  }));
+  const [note, setNote] = useState(initial.note);
+  const [reason, setReason] = useState(initial.reason);
+  const [scheduledAt, setScheduledAt] = useState(initial.scheduledAt);
+  const [meetingUrl, setMeetingUrl] = useState(initial.meetingUrl);
+  const [outcome, setOutcome] = useState(initial.outcome);
   const [error, setError] = useState<string>();
 
-  // Reset per lead + target, not per object reference: a background refetch of the
-  // same lead must not wipe what the admin is typing.
-  useEffect(() => {
-    if (lead && to) {
-      setNote("");
-      setReason("");
-      // Start from the existing demo time, or the time the prospect asked for (if still ahead).
-      const initial = lead.demo?.scheduledAt ?? lead.preferredDemoAt;
-      setScheduledAt(initial && new Date(initial).getTime() > Date.now() ? initial : "");
-      setMeetingUrl(lead.demo?.meetingUrl ?? "");
-      setOutcome(lead.demo?.outcome ?? "");
-      setError(undefined);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leadId, to]);
+  const dirty =
+    note.trim() !== initial.note ||
+    reason.trim() !== initial.reason ||
+    scheduledAt !== initial.scheduledAt ||
+    meetingUrl !== initial.meetingUrl ||
+    outcome !== initial.outcome;
+  const mode = useEditMode({ dirty, onDiscard: onClose, startEditing: true });
+  /** Cancel, Esc, the X and clicking outside: asks first when something was typed. */
+  const close = () => !isLoading && mode.guard();
 
-  if (!lead || !to) return null;
   const resume = isResume(lead, to);
   const req = resume
     ? { reason: false, contactNote: false, demoSchedule: false, demoCompleted: false }
@@ -85,6 +97,7 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
         }),
         ...(req.demoCompleted && { demo: { status: "completed", outcome: outcome.trim() } }),
       }).unwrap();
+      mode.done();
       toast.success(`${lead.name} → ${STAGES[to].label}`);
       onClose();
     } catch (err) {
@@ -93,7 +106,7 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && close()}>
       {/* Wider for the demo step: the calendar and time slots sit side by side. */}
       <DialogContent className={req.demoSchedule ? "max-w-2xl" : undefined}>
         <DialogHeader>
@@ -181,7 +194,7 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={close} disabled={isLoading}>
             Cancel
           </Button>
           <Button
@@ -192,6 +205,7 @@ export const StageDialog = ({ lead, to, onClose }: StageDialogProps) => {
             Move to {STAGES[to].label}
           </Button>
         </DialogFooter>
+        <DiscardChangesDialog {...mode.discardDialog} />
       </DialogContent>
     </Dialog>
   );

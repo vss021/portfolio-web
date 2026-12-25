@@ -64,16 +64,17 @@ export const TenantDrawer = ({ tenantId, onClose, onChangeStatus, onRotateKey }:
   const canRotate = can(PERMISSIONS.TENANT_KEY_ROTATE);
   const canAudit = can(PERMISSIONS.AUDIT_READ_PLATFORM);
 
-  const {
-    data: tenant,
-    isLoading,
-    error,
-    refetch,
-  } = usePlatformTenantQuery(tenantId ?? "", { skip: !tenantId });
+  const query = usePlatformTenantQuery(tenantId ?? "", { skip: !tenantId });
+  const { error, refetch } = query;
+  // `data` still holds the previously opened tenant while the next one loads, and the actions
+  // here must never target the wrong tenant. It is only used while the panel slides shut.
+  const tenant = tenantId ? query.currentData : query.data;
   const activity = useAuditEventsQuery(
     { tenantId: tenantId ?? "", limit: 10 },
     { skip: !tenantId || !canAudit },
   );
+
+  const events = tenantId ? activity.currentData : activity.data;
 
   const transitions = tenant ? NEXT_STATUS[tenant.status] : [];
   const keys = tenant?.keys ?? [];
@@ -109,7 +110,7 @@ export const TenantDrawer = ({ tenantId, onClose, onChangeStatus, onRotateKey }:
     >
       {error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : isLoading || !tenant ? (
+      ) : !tenant ? (
         <LoadingState />
       ) : (
         <div className="grid gap-8">
@@ -209,19 +210,19 @@ export const TenantDrawer = ({ tenantId, onClose, onChangeStatus, onRotateKey }:
                 </Button>
               }
             >
-              {activity.isLoading ? (
+              {activity.error ? (
+                <ErrorState error={activity.error} onRetry={() => void activity.refetch()} />
+              ) : !events ? (
                 <div className="grid gap-2">
                   {[0, 1, 2].map((i) => (
                     <Skeleton key={i} className="h-10" />
                   ))}
                 </div>
-              ) : activity.error ? (
-                <ErrorState error={activity.error} onRetry={() => void activity.refetch()} />
-              ) : !activity.data?.items.length ? (
+              ) : !events.items.length ? (
                 <p className="text-sm text-muted-foreground">No recorded activity yet.</p>
               ) : (
                 <ol className="grid gap-3">
-                  {activity.data.items.map((event) => (
+                  {events.items.map((event) => (
                     <li key={event.id} className="grid gap-0.5 border-l-2 pl-3 text-sm">
                       <span className="font-medium">
                         {describeAuditAction(event.action)}

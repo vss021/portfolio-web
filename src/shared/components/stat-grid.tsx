@@ -29,9 +29,11 @@ interface StatTileProps {
   /** The tile links to the list it counts. */
   to?: string;
   loading?: boolean;
+  /** The number couldn't be loaded: shows "—", never a misleading 0. */
+  failed?: boolean;
 }
 
-export const StatTile = ({ label, value, hint, icon: Icon, to, loading }: StatTileProps) => {
+export const StatTile = ({ label, value, hint, icon: Icon, to, loading, failed }: StatTileProps) => {
   const body = (
     <>
       <div className="flex items-center justify-between gap-3">
@@ -41,9 +43,13 @@ export const StatTile = ({ label, value, hint, icon: Icon, to, loading }: StatTi
       {loading ? (
         <Skeleton className="mt-3 h-8 w-14" />
       ) : (
-        <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight">{value ?? 0}</p>
+        <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight">
+          {failed ? "—" : (value ?? 0)}
+        </p>
       )}
-      {hint && !loading && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      {(failed || hint) && !loading && (
+        <p className="mt-1 text-xs text-muted-foreground">{failed ? "Couldn't load" : hint}</p>
+      )}
     </>
   );
   const base = "block bg-card p-[var(--card-pad)]";

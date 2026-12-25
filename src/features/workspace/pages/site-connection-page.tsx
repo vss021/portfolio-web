@@ -9,6 +9,7 @@ import { CopyField } from "@/shared/components/copy-field";
 import { FormField } from "@/shared/components/form-field";
 import { PageHeader } from "@/shared/components/page-header";
 import { DetailList, Panel, PanelEmpty, TableFrame } from "@/shared/components/panel";
+import { SecretRevealDialog } from "@/shared/components/secret-reveal-dialog";
 import { ErrorState, LoadingState } from "@/shared/components/states";
 import { TagInput } from "@/shared/components/tag-input";
 import { env } from "@/shared/config/env";
@@ -80,9 +81,9 @@ const KeyStatus = ({ k }: { k: TenantKeyMeta }) => {
 };
 
 /**
- * Two steps: confirm, then show the new key once. While the key is on screen,
- * Esc, outside clicks and the close button do nothing: only "I've copied it"
- * closes it, so a stray keypress can't lose a key that is never shown again.
+ * Two steps: confirm, then show the new key once. The key is never shown again,
+ * so the dialog can't be closed while it is being created, and afterwards only
+ * SecretRevealDialog's "I've stored it" (after copying or ticking) closes it.
  */
 const RotateDialog = ({
   open,
@@ -109,84 +110,70 @@ const RotateDialog = ({
     }
   };
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next && !data) close();
-      }}
-    >
-      <DialogContent
-        hideClose={Boolean(data)}
-        onEscapeKeyDown={(e) => data && e.preventDefault()}
-        onInteractOutside={(e) => data && e.preventDefault()}
+  if (data) {
+    return (
+      <SecretRevealDialog
+        secret={data.token}
+        title="Copy your new key now"
+        description="Your site needs this key to show your published content."
+        label="Publishable key"
+        onDone={close}
       >
-        {data ? (
-          <>
-            <DialogHeader>
-              <DialogTitle>Copy your new key now</DialogTitle>
-              <DialogDescription>
-                For your security it isn&apos;t stored, so this is the only time you&apos;ll see it.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4">
-              <CopyField label="Publishable key" value={data.token} secret />
-              <CopyField label="As an environment variable" value={`${ENV_NAME}=${data.token}`} />
-              {hasActive && (
-                <p className="flex gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
-                  <AlertTriangle
-                    aria-hidden
-                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
-                  />
-                  Your previous key keeps working for 24 hours. Update your site and redeploy before then.
-                  Your allowed sites carry over to the new key.
-                </p>
-              )}
-            </div>
-            <DialogFooter>
-              <Button onClick={close}>I&apos;ve copied it</Button>
-            </DialogFooter>
-          </>
-        ) : (
-          <>
-            <DialogHeader>
-              <DialogTitle>{hasActive ? "Rotate your key?" : "Create a key?"}</DialogTitle>
-              <DialogDescription>
-                {hasActive
-                  ? "A new key is created and shown once. Your current key keeps working for 24 hours, then stops, so your site needs the new key before then."
-                  : "A new key is created and shown once. Your site needs it to show your published content."}
-              </DialogDescription>
-            </DialogHeader>
-            <FormField
-              label="Reason"
-              htmlFor="rotate-reason"
-              hint={
-                <>
-                  Optional, e.g. “moved to a new host”. Saved in your{" "}
-                  <Link to="/dashboard/activity" className="underline underline-offset-2">
-                    activity history
-                  </Link>
-                  .
-                </>
-              }
-            >
-              <Input
-                id="rotate-reason"
-                value={reason}
-                maxLength={500}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </FormField>
-            <DialogFooter>
-              <Button variant="outline" onClick={close}>
-                Cancel
-              </Button>
-              <Button loading={isLoading} onClick={() => void submit()}>
-                {hasActive ? "Rotate key" : "Create key"}
-              </Button>
-            </DialogFooter>
-          </>
+        <CopyField label="As an environment variable" value={`${ENV_NAME}=${data.token}`} />
+        {hasActive && (
+          <p className="text-sm text-muted-foreground">
+            Your previous key keeps working for 24 hours. Update your site and redeploy before then. Your
+            allowed sites carry over to the new key.
+          </p>
         )}
+      </SecretRevealDialog>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && !isLoading && close()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{hasActive ? "Rotate your key?" : "Create a key?"}</DialogTitle>
+          <DialogDescription>
+            {hasActive
+              ? "A new key is created and shown once. Your current key keeps working for 24 hours, then stops, so your site needs the new key before then."
+              : "A new key is created and shown once. Your site needs it to show your published content."}
+          </DialogDescription>
+        </DialogHeader>
+        <FormField
+          label="Reason"
+          htmlFor="rotate-reason"
+          hint={
+            <>
+              Optional, e.g. “moved to a new host”. Saved in your{" "}
+              {isLoading ? (
+                "activity history"
+              ) : (
+                <Link to="/dashboard/activity" className="underline underline-offset-2">
+                  activity history
+                </Link>
+              )}
+              .
+            </>
+          }
+        >
+          <Input
+            id="rotate-reason"
+            value={reason}
+            maxLength={500}
+            disabled={isLoading}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </FormField>
+        <DialogFooter>
+          <Button variant="outline" onClick={close} disabled={isLoading}>
+            Cancel
+          </Button>
+          <Button loading={isLoading} onClick={() => void submit()}>
+            {hasActive ? "Rotate key" : "Create key"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

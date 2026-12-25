@@ -1,8 +1,10 @@
 import {
+  type Announcements,
   DndContext,
   type DragEndEvent,
   DragOverlay,
   type DragStartEvent,
+  type KeyboardCoordinateGetter,
   KeyboardSensor,
   PointerSensor,
   useDraggable,
@@ -75,8 +77,10 @@ const DraggableCard = ({ lead, onOpen }: { lead: Lead; onOpen: (lead: Lead) => v
       {...listeners}
       onClick={() => onOpen(lead)}
       onKeyDown={(e) => {
-        // Enter opens; Space is reserved by dnd-kit's keyboard sensor for dragging.
-        if (e.key === "Enter") onOpen(lead);
+        // Enter opens, unless this card is being moved (then it drops). Every other key goes to
+        // dnd-kit's own handler, which this prop replaces: Space picks the card up.
+        if (e.key === "Enter" && !isDragging) onOpen(lead);
+        else listeners?.onKeyDown?.(e);
       }}
       aria-label={`${lead.name}, ${STAGES[lead.stage].label}. Press Enter to open, Space to move.`}
       className={cn(
@@ -175,6 +179,48 @@ const DroppableColumn = ({
   );
 };
 
+// ── Keyboard moves ──────────────────────────────────────────────────────────
+
+/** Left and right arrows jump to the next column the lead may enter, instead of nudging by pixels. */
+const nextColumn: KeyboardCoordinateGetter = (event, { currentCoordinates, context }) => {
+  const step = event.code === "ArrowRight" ? 1 : event.code === "ArrowLeft" ? -1 : 0;
+  const { collisionRect, droppableContainers, droppableRects } = context;
+  if (!step || !collisionRect) return undefined;
+  event.preventDefault();
+
+  const cardCentre = collisionRect.left + collisionRect.width / 2;
+  const distances = droppableContainers
+    .getEnabled()
+    .flatMap((container) => droppableRects.get(container.id) ?? [])
+    .map((rect) => ({ rect, distance: rect.left + rect.width / 2 - cardCentre }))
+    // Less than half a column away is the column the card is already over.
+    .filter(({ rect, distance }) => distance * step > rect.width / 2)
+    .sort((a, b) => Math.abs(a.distance) - Math.abs(b.distance));
+  const target = distances[0];
+  return target && { ...currentCoordinates, x: currentCoordinates.x + target.distance };
+};
+
+const leadName = (active: { data: { current?: unknown } }) =>
+  (active.data.current as { lead: Lead } | undefined)?.lead.name ?? "Lead";
+const columnName = (over: { id: string | number }) => STAGES[over.id as LeadStage].label;
+
+const announcements: Announcements = {
+  onDragStart: ({ active }) => `Picked up ${leadName(active)}.`,
+  onDragOver: ({ active, over }) =>
+    over ? `${leadName(active)} is over ${columnName(over)}.` : `${leadName(active)} is not over a stage.`,
+  onDragEnd: ({ active, over }) =>
+    over ? `${leadName(active)} dropped on ${columnName(over)}.` : `${leadName(active)} was not moved.`,
+  onDragCancel: ({ active }) => `Moving ${leadName(active)} was cancelled.`,
+};
+
+const accessibility = {
+  announcements,
+  screenReaderInstructions: {
+    draggable:
+      "Press Enter to open the lead. To move it, press Space to pick it up, use the left and right arrow keys to choose a stage, then press Space again to drop it. Press Escape to cancel.",
+  },
+};
+
 // ── Layouts ─────────────────────────────────────────────────────────────────
 
 /** Tablet and desktop: drag and drop between pipeline columns. */
@@ -188,7 +234,7 @@ const DragBoard = ({
   const sensors = useSensors(
     // A small distance threshold keeps plain clicks working (open the drawer).
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: nextColumn }),
   );
   const targets = useMemo(() => (dragging ? allowedTargets(dragging) : []), [dragging]);
 
@@ -206,6 +252,7 @@ const DragBoard = ({
   return (
     <DndContext
       sensors={sensors}
+      accessibility={accessibility}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragCancel={() => setDragging(undefined)}

@@ -1,5 +1,5 @@
 import { ImageIcon, Upload } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { type Ref, useEffect, useId, useState } from "react";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -15,6 +15,8 @@ interface FileInputProps {
   preview?: "image" | "none";
   /** View mode of an edit form: shows the current file, no picker. */
   readOnly?: boolean;
+  /** The file input, e.g. to focus it when a required file is missing. */
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 /** File picker with live image preview and object-URL cleanup. */
@@ -28,6 +30,7 @@ export const FileInput = ({
   hint,
   preview = "image",
   readOnly = false,
+  inputRef,
 }: FileInputProps) => {
   const id = useId();
   const [objectUrl, setObjectUrl] = useState<string>();
@@ -104,6 +107,7 @@ export const FileInput = ({
           <span className="truncate">{value ? value.name : shown ? "Replace file" : "Choose a file"}</span>
         </div>
         <input
+          ref={inputRef}
           id={id}
           type="file"
           accept={accept}

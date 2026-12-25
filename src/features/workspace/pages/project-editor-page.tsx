@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -52,6 +52,8 @@ type Values = z.infer<typeof schema>;
 
 const STACKS = ["Full Stack", "MERN", "MEAN", "Next.js", "React.js", "Frontend", "Backend", "Mobile"];
 
+const BANNER_REQUIRED = "Add a cover image to create the project.";
+
 const EMPTY: Values = {
   title: "",
   description: "",
@@ -85,6 +87,7 @@ export const ProjectEditorPage = () => {
   const [update, updateState] = useUpdateProjectMutation();
   const [banner, setBanner] = useState<File | null>(null);
   const [bannerError, setBannerError] = useState<string>();
+  const bannerInput = useRef<HTMLInputElement>(null);
   // Gallery edits are held until Save, like every other field.
   const [newImages, setNewImages] = useState<File[]>([]);
   const [removedImageIds, setRemovedImageIds] = useState<string[]>([]);
@@ -154,49 +157,58 @@ export const ProjectEditorPage = () => {
   if (!isNew && existing.error)
     return <ErrorState error={existing.error} onRetry={() => void existing.refetch()} />;
 
-  const onSubmit = handleSubmit(async (values) => {
-    if (isNew && !banner) {
-      setBannerError("A banner image is required.");
-      return;
-    }
-    try {
-      const body = banner ? toFormData(values, { projectBanner: banner }) : values;
-      const saved = isNew ? await create(body).unwrap() : await update({ id, body }).unwrap();
-
-      // Then banners and gallery: removals first (frees room), then one upload per list,
-      // then the cover swap (only between saved images).
-      let mediaError: string | undefined;
-      try {
-        const projectId = saved._id;
-        for (const imageId of removedBannerIds) await removeBanner({ id: projectId, imageId }).unwrap();
-        if (newBanners.length) await addBanners({ id: projectId, files: newBanners }).unwrap();
-        if (coverId && !removedBannerIds.includes(coverId)) {
-          await setCover({ id: projectId, imageId: coverId }).unwrap();
-        }
-        for (const imageId of removedImageIds) await removeImage({ id: projectId, imageId }).unwrap();
-        if (newImages.length) await addImages({ id: projectId, files: newImages }).unwrap();
-      } catch (err) {
-        mediaError = getErrorMessage(err);
-      }
-
-      mode.done();
-      resetMedia();
-      if (mediaError) {
-        toast.error(
-          `${isNew ? "Project created" : "Project saved"}, but some images weren't updated: ${mediaError}`,
-        );
-        if (isNew) navigate(`/dashboard/projects/${saved._id}`);
+  const bannerMissing = isNew && !banner;
+  const onSubmit = handleSubmit(
+    async (values) => {
+      if (bannerMissing) {
+        setBannerError(BANNER_REQUIRED);
+        // The field sits well below the button, so bring it into view (the input itself is
+        // visually hidden, so scroll to its visible label).
+        bannerInput.current?.focus({ preventScroll: true });
+        bannerInput.current?.closest("label")?.scrollIntoView({ block: "center" });
         return;
       }
-      toast.success(isNew ? "Project created" : "Project saved");
-      if (isNew) navigate("/dashboard/projects");
-    } catch (err) {
-      for (const [name, message] of Object.entries(getFieldErrors(err))) {
-        if (name in EMPTY) setError(name as keyof Values, { message });
+      try {
+        const body = banner ? toFormData(values, { projectBanner: banner }) : values;
+        const saved = isNew ? await create(body).unwrap() : await update({ id, body }).unwrap();
+
+        // Then banners and gallery: removals first (frees room), then one upload per list,
+        // then the cover swap (only between saved images).
+        let mediaError: string | undefined;
+        try {
+          const projectId = saved._id;
+          for (const imageId of removedBannerIds) await removeBanner({ id: projectId, imageId }).unwrap();
+          if (newBanners.length) await addBanners({ id: projectId, files: newBanners }).unwrap();
+          if (coverId && !removedBannerIds.includes(coverId)) {
+            await setCover({ id: projectId, imageId: coverId }).unwrap();
+          }
+          for (const imageId of removedImageIds) await removeImage({ id: projectId, imageId }).unwrap();
+          if (newImages.length) await addImages({ id: projectId, files: newImages }).unwrap();
+        } catch (err) {
+          mediaError = getErrorMessage(err);
+        }
+
+        mode.done();
+        resetMedia();
+        if (mediaError) {
+          toast.error(
+            `${isNew ? "Project created" : "Project saved"}, but some images weren't updated: ${mediaError}`,
+          );
+          if (isNew) navigate(`/dashboard/projects/${saved._id}`);
+          return;
+        }
+        toast.success(isNew ? "Project created" : "Project saved");
+        if (isNew) navigate("/dashboard/projects");
+      } catch (err) {
+        for (const [name, message] of Object.entries(getFieldErrors(err))) {
+          if (name in EMPTY) setError(name as keyof Values, { message });
+        }
+        toast.error(getErrorMessage(err));
       }
-      toast.error(getErrorMessage(err));
-    }
-  });
+      // Other fields are invalid too: the form focuses the first one, but flag the image as well.
+    },
+    () => bannerMissing && setBannerError(BANNER_REQUIRED),
+  );
 
   const field = (name: keyof Values) => ({ id: name, "aria-invalid": !!errors[name], ...register(name) });
 
@@ -347,6 +359,7 @@ export const ProjectEditorPage = () => {
                 setBannerError(undefined);
               }}
               error={bannerError}
+              inputRef={bannerInput}
               hint="Up to 5 MB."
               readOnly={!mode.editing}
             />

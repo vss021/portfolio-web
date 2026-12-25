@@ -43,7 +43,11 @@ const Count = ({ n }: { n: number }) => (
 
 /** Lead details (right-side panel, back arrow): request, demo, actions, notes and full activity history. */
 export const LeadDrawer = ({ leadId, onClose, onMove }: LeadDrawerProps) => {
-  const { data: lead, isLoading, error, refetch } = useLeadQuery(leadId ?? "", { skip: !leadId });
+  const query = useLeadQuery(leadId ?? "", { skip: !leadId });
+  const { error, refetch } = query;
+  // `data` still holds the previously opened lead while the next one loads, and the actions here
+  // must never target the wrong lead. It is only used while the panel slides shut.
+  const lead = leadId ? query.currentData : query.data;
   const targets = lead ? allowedTargets(lead) : [];
   const [demoAction, setDemoAction] = useState<DemoAction>();
   // The demo can be managed while the lead is in Demo (before approval).
@@ -61,7 +65,7 @@ export const LeadDrawer = ({ leadId, onClose, onMove }: LeadDrawerProps) => {
       title={lead?.name ?? "Lead details"}
       description={lead && [lead.portfolioName, lead.profession].filter(Boolean).join(" · ")}
     >
-      {isLoading || !lead ? (
+      {!lead ? (
         error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
         ) : (
@@ -187,10 +191,10 @@ export const LeadDrawer = ({ leadId, onClose, onMove }: LeadDrawerProps) => {
                 <Count n={lead.notes?.length ?? 0} />
               </TabsTrigger>
             </TabsList>
-            <TabsContent value="activity" className="mt-0">
+            {/* Both stay mounted so switching tabs never drops text being written. */}
+            <TabsContent value="activity" forceMount className="mt-0 data-[state=inactive]:hidden">
               <ActivityTab lead={lead} />
             </TabsContent>
-            {/* Kept mounted so switching tabs never drops a note being edited. */}
             <TabsContent value="notes" forceMount className="mt-0 data-[state=inactive]:hidden">
               <NotesTab lead={lead} />
             </TabsContent>

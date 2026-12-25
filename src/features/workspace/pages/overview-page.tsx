@@ -1,7 +1,17 @@
-import { ArrowRight, Briefcase, Clock, ExternalLink, Link2, Sparkles, Wrench } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Briefcase,
+  Clock,
+  ExternalLink,
+  Link2,
+  Sparkles,
+  Wrench,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { useSession } from "@/features/auth";
+import { getErrorMessage } from "@/shared/api/errors";
 import { PageHeader } from "@/shared/components/page-header";
 import { DetailList, Panel, PanelEmpty, PanelList, PanelRow } from "@/shared/components/panel";
 import { StatGrid, StatTile } from "@/shared/components/stat-grid";
@@ -29,6 +39,11 @@ const countStatus = (list: { items: { status: ContentStatus }[]; meta: { total: 
 };
 const draftHint = (drafts: number) =>
   drafts > 0 ? `published · ${drafts} draft${drafts > 1 ? "s" : ""}` : "published";
+
+/** Nothing to show yet, and no error: the first load, or a retry after a failure. */
+const isPending = (query: { data?: unknown; isError: boolean }) => query.data === undefined && !query.isError;
+/** Failed with nothing to fall back on (a failed refresh keeps showing the last data). */
+const hasFailed = (query: { data?: unknown; isError: boolean }) => query.data === undefined && query.isError;
 
 interface Todo {
   label: string;
@@ -58,6 +73,11 @@ export const WorkspaceOverviewPage = () => {
     tools: countStatus(tools.data),
     platforms: countStatus(platforms.data),
   };
+  const contentQueries = [projects, skills, timelines, tools, platforms];
+  const failed = [profile, ...contentQueries, unread, keys].filter(hasFailed);
+  const retryFailed = () => failed.forEach((query) => void query.refetch());
+  const contentLoaded = contentQueries.every((query) => query.data !== undefined);
+
   const unreadTotal = unread.data?.meta.total ?? 0;
   const drafts = Object.values(stats).reduce((n, s) => n + s.drafts, 0);
 
@@ -68,19 +88,20 @@ export const WorkspaceOverviewPage = () => {
       detail: "Visitors are waiting on an answer.",
       to: "/dashboard/messages",
     },
-    !profile.isLoading &&
-      !profile.data?.resume?.url && {
+    // Only from loaded data: a failed request must not read as "missing".
+    profile.data &&
+      !profile.data.resume?.url && {
         label: "Upload your resume",
         detail: "Recruiters look for the View resume button first.",
         to: "/dashboard/profile",
       },
-    !profile.isLoading &&
-      !profile.data?.avatar?.url && {
+    profile.data &&
+      !profile.data.avatar?.url && {
         label: "Add a profile photo",
         detail: "Shown on your portfolio's intro.",
         to: "/dashboard/profile",
       },
-    !keys.isLoading &&
+    keys.data &&
       !activeKey && {
         label: "Connect your site",
         detail: "Create a key so your site can show your published content.",
@@ -92,16 +113,20 @@ export const WorkspaceOverviewPage = () => {
       to: "/dashboard/projects",
     },
   ].filter(Boolean) as Todo[];
-  const loadingTodos = profile.isLoading || unread.isLoading || projects.isLoading || keys.isLoading;
+  const todoQueries = [profile, unread, projects, keys];
+  const loadingTodos = todoQueries.some(isPending);
+  const todosIncomplete = todoQueries.some(hasFailed);
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title={`Welcome back, ${user?.fullName.split(" ")[0] ?? ""}`}
         description={
-          drafts > 0
-            ? `${drafts} item${drafts > 1 ? "s are" : " is"} still in drafts and hidden from visitors.`
-            : "Everything you've added is live on your portfolio."
+          !contentLoaded
+            ? "What's live on your portfolio, and what needs your attention."
+            : drafts > 0
+              ? `${drafts} item${drafts > 1 ? "s are" : " is"} still in drafts and hidden from visitors.`
+              : "Everything you've added is live on your portfolio."
         }
         actions={
           siteUrl ? (
@@ -112,7 +137,7 @@ export const WorkspaceOverviewPage = () => {
               </a>
             </Button>
           ) : (
-            !keys.isLoading && (
+            keys.data && (
               <Button asChild variant="outline">
                 <Link to="/dashboard/site-connection">
                   <Link2 /> Connect your site
@@ -123,6 +148,21 @@ export const WorkspaceOverviewPage = () => {
         }
       />
 
+      {failed.length > 0 && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/40 bg-warning-subtle p-3 text-sm"
+        >
+          <AlertTriangle aria-hidden className="h-4 w-4 shrink-0 text-warning" />
+          <p className="min-w-0 flex-1">
+            Some of this page couldn&apos;t load, so it may be incomplete. {getErrorMessage(failed[0]?.error)}
+          </p>
+          <Button variant="outline" size="sm" onClick={retryFailed}>
+            Try again
+          </Button>
+        </div>
+      )}
+
       <StatGrid>
         <StatTile
           label="Projects"
@@ -130,7 +170,8 @@ export const WorkspaceOverviewPage = () => {
           icon={Briefcase}
           value={stats.projects.published}
           hint={draftHint(stats.projects.drafts)}
-          loading={projects.isLoading}
+          loading={isPending(projects)}
+          failed={hasFailed(projects)}
         />
         <StatTile
           label="Skills"
@@ -138,7 +179,8 @@ export const WorkspaceOverviewPage = () => {
           icon={Sparkles}
           value={stats.skills.published}
           hint={draftHint(stats.skills.drafts)}
-          loading={skills.isLoading}
+          loading={isPending(skills)}
+          failed={hasFailed(skills)}
         />
         <StatTile
           label="Timeline entries"
@@ -146,7 +188,8 @@ export const WorkspaceOverviewPage = () => {
           icon={Clock}
           value={stats.timeline.published}
           hint={draftHint(stats.timeline.drafts)}
-          loading={timelines.isLoading}
+          loading={isPending(timelines)}
+          failed={hasFailed(timelines)}
         />
         <StatTile
           label="Tools"
@@ -154,7 +197,8 @@ export const WorkspaceOverviewPage = () => {
           icon={Wrench}
           value={stats.tools.published}
           hint={draftHint(stats.tools.drafts)}
-          loading={tools.isLoading}
+          loading={isPending(tools)}
+          failed={hasFailed(tools)}
         />
       </StatGrid>
 
@@ -162,7 +206,13 @@ export const WorkspaceOverviewPage = () => {
         <Panel
           flush
           title="Unread messages"
-          description={unread.isLoading ? "Checking your inbox…" : `${unreadTotal} waiting for a reply`}
+          description={
+            isPending(unread)
+              ? "Checking your inbox…"
+              : hasFailed(unread)
+                ? undefined
+                : `${unreadTotal} waiting for a reply`
+          }
           action={
             <Button asChild variant="ghost" size="sm">
               <Link to="/dashboard/messages">
@@ -171,12 +221,14 @@ export const WorkspaceOverviewPage = () => {
             </Button>
           }
         >
-          {unread.isLoading ? (
+          {isPending(unread) ? (
             <div className="grid gap-2 p-[var(--card-pad)]">
               <Skeleton className="h-10" />
               <Skeleton className="h-10" />
             </div>
-          ) : !unread.data?.items.length ? (
+          ) : !unread.data ? (
+            <PanelEmpty>Couldn&apos;t load your messages.</PanelEmpty>
+          ) : !unread.data.items.length ? (
             <PanelEmpty>You&apos;re all caught up.</PanelEmpty>
           ) : (
             <PanelList>
@@ -201,7 +253,11 @@ export const WorkspaceOverviewPage = () => {
                 <Skeleton className="h-12" />
               </div>
             ) : todos.length === 0 ? (
-              <PanelEmpty>Nothing to do. Your portfolio is complete.</PanelEmpty>
+              <PanelEmpty>
+                {todosIncomplete
+                  ? "Couldn't check what needs doing."
+                  : "Nothing to do. Your portfolio is complete."}
+              </PanelEmpty>
             ) : (
               <PanelList>
                 {todos.map((t) => (
@@ -245,7 +301,7 @@ export const WorkspaceOverviewPage = () => {
                   label: "Active key",
                   value: (
                     <code className="font-code text-xs">
-                      {activeKey ? `pk_${activeKey.keyId}_…` : "None"}
+                      {activeKey ? `pk_${activeKey.keyId}_…` : keys.data ? "None" : "—"}
                     </code>
                   ),
                 },
