@@ -10,16 +10,13 @@ import {
   useTimelinesQuery,
   useToolsQuery,
 } from "../api";
+import { siteDescription, siteTitle, summarize } from "./site-meta";
 
 /**
  * Everything on the public site comes from the owner's profile and content.
  * Nothing here is about a particular person: empty fields simply hide what
  * they would have filled.
  */
-
-/** The main title under the name: first title, else the first part of the headline. */
-export const roleOf = (profile: PublicProfile | undefined): string | undefined =>
-  profile?.titles?.find(Boolean) ?? profile?.headline?.split(",")[0]?.trim() ?? undefined;
 
 /** "Asha Rao" → "AR"; with max 3, "Vijay Singh Saud" → "VSS" (header monogram). */
 export const initialsOf = (name: string | undefined, max = 2): string =>
@@ -29,10 +26,6 @@ export const initialsOf = (name: string | undefined, max = 2): string =>
     .slice(0, max)
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("") || "?";
-
-/** The short pitch under the name: the SEO description is written for exactly this. */
-export const pitchOf = (profile: PublicProfile | undefined): string | undefined =>
-  profile?.seo?.description?.trim() || undefined;
 
 /** Contact form shown unless the owner turned it off (older APIs don't send the flag). */
 export const contactFormEnabled = (profile: PublicProfile | undefined): boolean =>
@@ -48,20 +41,18 @@ const setMeta = (name: string, content: string) => {
   tag.content = content;
 };
 
-/** Page title and description from the profile's SEO fields, falling back to name and role. */
-export const useDocumentMeta = (profile: PublicProfile | undefined, pageTitle?: string) => {
+/** Page title and description: the page's own when given, else the profile's. */
+export const useDocumentMeta = (
+  profile: PublicProfile | undefined,
+  page?: { title: string; description: string },
+) => {
+  const title = page?.title;
+  const description = page?.description;
   useEffect(() => {
     if (!profile) return;
-    const role = roleOf(profile);
-    const siteTitle = profile.seo?.title?.trim() || [profile.fullName, role].filter(Boolean).join(" · ");
-    document.title = pageTitle ? `${pageTitle} · ${profile.fullName}` : siteTitle;
-    const description =
-      pitchOf(profile) ??
-      (role
-        ? `${profile.fullName}, ${role}. Projects, experience and contact.`
-        : `${profile.fullName}'s portfolio.`);
-    setMeta("description", description);
-  }, [profile, pageTitle]);
+    document.title = title ? `${title} · ${profile.fullName}` : siteTitle(profile);
+    setMeta("description", summarize(description || siteDescription(profile)));
+  }, [profile, title, description]);
 };
 
 /**

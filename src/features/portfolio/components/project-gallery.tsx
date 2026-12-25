@@ -5,6 +5,8 @@ import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/shared/ui/dialog";
 
+import { fitted, fittedSet } from "../lib/images";
+
 const NavButtons = ({ onPrev, onNext }: { onPrev: () => void; onNext: () => void }) => (
   <>
     <Button
@@ -69,7 +71,12 @@ export const ProjectGallery = ({ images, title }: { images: { url: string }[]; t
                 i === index ? "border-primary" : "border-transparent opacity-60 hover:opacity-100",
               )}
             >
-              <img src={image.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+              <img
+                src={fitted(image.url, 240)}
+                alt=""
+                loading="lazy"
+                className="h-full w-full object-cover"
+              />
             </button>
           ))}
         </div>
@@ -84,7 +91,9 @@ export const ProjectGallery = ({ images, title }: { images: { url: string }[]; t
         >
           <img
             key={current.url}
-            src={current.url}
+            src={fitted(current.url, 1200)}
+            srcSet={fittedSet(current.url)}
+            sizes="(min-width: 1024px) 560px, 100vw"
             alt={count > 1 ? `${title}, image ${index + 1} of ${count}` : `${title}, screenshot`}
             className="aspect-[16/10] w-full object-cover object-left-top duration-200 animate-in fade-in"
           />
@@ -102,7 +111,7 @@ export const ProjectGallery = ({ images, title }: { images: { url: string }[]; t
           </DialogTitle>
           <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-black/90">
             <img
-              src={current.url}
+              src={fitted(current.url, 2000)}
               alt={count > 1 ? `${title}, image ${index + 1} of ${count}` : `${title}, screenshot`}
               className="max-h-[75vh] w-auto object-contain"
             />

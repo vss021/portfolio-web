@@ -75,6 +75,8 @@ export const baseApi = createApi({
  */
 export const publicApi = createApi({
   reducerPath: "publicApi",
+  // Kept for the visit: going Back shows the page at once, at its full height, so the scroll position holds.
+  keepUnusedDataFor: 60 * 60,
   baseQuery: fetchBaseQuery({
     baseUrl: `${env.apiUrl}/public`,
     credentials: "omit",

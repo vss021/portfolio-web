@@ -131,7 +131,7 @@ export const InvitePage = () => {
       <Shell>
         <Icon tone="warn">{code === "INVITATION_EXPIRED" ? <CalendarClock /> : <ShieldAlert />}</Icon>
         <h1 className="text-2xl font-semibold tracking-tight">
-          {code === "INVITATION_EXPIRED" ? "This invitation has expired" : "This invitation can't be used"}
+          {code === "INVITATION_EXPIRED" ? "This invitation has expired" : "This invitation can’t be used"}
         </h1>
         <p className="mt-2 text-muted-foreground">{getErrorMessage(invitation.error)}</p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -159,12 +159,12 @@ export const InvitePage = () => {
       <Icon>
         <CheckCircle2 />
       </Icon>
-      <p className="text-sm font-medium text-primary">You&apos;re approved</p>
+      <p className="text-sm font-medium text-primary">You’re approved</p>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
         Hi {data.name}, set up your workspace
       </h1>
       <p className="mt-2 text-muted-foreground">
-        Choose a password to create your portfolio workspace. You&apos;ll sign in with it straight away.
+        Choose a password to create your portfolio workspace. You’ll sign in with it straight away.
       </p>
 
       <div className="mt-6 rounded-lg border px-4">
@@ -219,7 +219,7 @@ export const InvitePage = () => {
         </Button>
       </form>
       <p className="mt-4 text-center text-xs text-muted-foreground">
-        Not you, or didn&apos;t ask for this? You can leave this page; nothing happens until you accept.
+        Not you, or didn’t ask for this? You can leave this page; nothing happens until you accept.
       </p>
     </Shell>
   );

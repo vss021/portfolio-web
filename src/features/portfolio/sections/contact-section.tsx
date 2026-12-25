@@ -11,7 +11,7 @@ import { contactFormEnabled } from "../lib/site-profile";
 
 const FormUnavailable = () => (
   <p role="alert" className="mt-4 text-muted-foreground">
-    The form couldn&apos;t load. Reload the page to try again.
+    The form couldn’t load. Reload the page to try again.
   </p>
 );
 
@@ -121,13 +121,13 @@ export const ContactSection = ({
       title="Get in touch"
       tone="band"
       {...(eyebrow && { eyebrow })}
-      intro="Have a role, a project or a question? I'd like to hear about it."
+      intro="Have a role, a project or a question? I’d like to hear about it."
     >
       <div className="grid gap-12 lg:grid-cols-12 lg:gap-12">
         {/* Direct contact first: the fastest route for recruiters */}
         <div className={cn(formEnabled ? "lg:col-span-5" : "lg:col-span-7")}>
           {!rows.length && !formEnabled && (
-            <p className="text-muted-foreground">Contact details aren&apos;t available yet.</p>
+            <p className="text-muted-foreground">Contact details aren’t available yet.</p>
           )}
           {rows.length > 0 && (
             <>

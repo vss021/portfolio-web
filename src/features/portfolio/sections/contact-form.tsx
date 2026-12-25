@@ -60,7 +60,7 @@ export const ContactForm = () => {
   return sent ? (
     <div role="status" className="mt-4 rounded-lg border border-l-[3px] border-l-primary bg-card p-6">
       <p className="text-lg font-semibold">Message sent. Thanks, {sent.name}.</p>
-      <p className="mt-1.5 text-muted-foreground">I'll reply to the email you gave as soon as I can.</p>
+      <p className="mt-1.5 text-muted-foreground">I’ll reply to the email you gave as soon as I can.</p>
       <Button variant="outline" className="mt-5" onClick={() => setSent(null)}>
         Send another message
       </Button>

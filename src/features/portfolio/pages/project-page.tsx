@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { Container } from "@/shared/components/layout";
@@ -9,7 +9,7 @@ import { Button } from "@/shared/ui/button";
 
 import { type PublicProject, useProfileQuery, useProjectQuery, useProjectsQuery } from "../api";
 import { ProjectGallery } from "../components/project-gallery";
-import { categoryOf, isLive, splitList } from "../lib/content";
+import { categoryOf, isLive, leadOf, splitList } from "../lib/content";
 import { useDocumentMeta } from "../lib/site-profile";
 import { NotFoundContent } from "./not-found-page";
 
@@ -50,16 +50,12 @@ export const ProjectPage = () => {
   const { data: project, isLoading, isError, error, refetch } = useProjectQuery(slug);
   const { data: profile } = useProfileQuery(undefined, { skip: !env.portfolioKey });
   const { prev, next } = useNeighbours(slug);
-  useDocumentMeta(profile, project?.title);
+  useDocumentMeta(profile, project && { title: project.title, description: leadOf(project.description) });
   // Only a 404 means "no such project"; anything else is a temporary failure worth retrying.
   const notFound =
     isError && typeof error === "object" && error !== null && "status" in error && error.status === 404;
 
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [slug]);
-
-  if (isLoading) return <LoadingState className="min-h-[60vh]" />;
+  if (isLoading) return <LoadingState className="min-h-screen" />;
   if (isError && !notFound) {
     return (
       <Container className="py-10">
@@ -70,7 +66,7 @@ export const ProjectPage = () => {
   if (!project) {
     return (
       <NotFoundContent
-        title="This project doesn't exist"
+        title="This project doesn’t exist"
         description="It may have been unpublished or renamed."
         path={`/project/${slug}`}
       />
@@ -122,7 +118,7 @@ export const ProjectPage = () => {
           {lead && <p className="text-lg leading-relaxed text-muted-foreground">{lead}</p>}
         </header>
 
-        <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-12">
+        <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-12">
           <ProjectGallery images={images} title={project.title} />
 
           {/* Key facts: the second place the site's request/response motif appears */}

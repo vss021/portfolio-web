@@ -49,7 +49,7 @@ const Success = ({ values, onReset }: { values: BookingValues; onReset: () => vo
       <CheckCircle2 aria-hidden className="h-10 w-10 text-emerald-600 dark:text-emerald-400" />
       <h2 className="text-2xl font-semibold tracking-tight">Request received</h2>
       <p className="text-muted-foreground">
-        Thanks, {values.name.split(" ")[0]}. We&apos;ll contact you at{" "}
+        Thanks, {values.name.split(" ")[0]}. We’ll contact you at{" "}
         <span className="font-medium text-foreground">{values.email}</span> about{" "}
         <span className="font-medium text-foreground">{values.portfolioName}</span>.
       </p>

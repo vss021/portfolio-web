@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { type PublicProfile, useSkillsQuery, useTimelinesQuery } from "../api";
-import { roleOf } from "../lib/site-profile";
+import { roleOf } from "../lib/site-meta";
 
 /** One JSON line: `"key": value,` with keys in ink and values in the muted tone. */
 const JsonLine = ({ name, children, last }: { name: string; children: ReactNode; last?: boolean }) => (

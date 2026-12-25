@@ -7,16 +7,9 @@ import { Skeleton } from "@/shared/ui/misc";
 
 import type { PublicProfile } from "../api";
 import { useFacts } from "../lib/content";
-import { initialsOf, pitchOf, roleOf } from "../lib/site-profile";
-
-/**
- * Cloudinary uploads can be resized on delivery: a 2160px, 3 MB original
- * becomes a sharp ~50 KB image at the size it's shown. Other hosts pass through.
- */
-const sized = (url: string, px: number) =>
-  url.includes("res.cloudinary.com") && url.includes("/upload/")
-    ? url.replace("/upload/", `/upload/c_fill,g_face,w_${px},h_${px},f_auto,q_auto/`)
-    : url;
+import { portrait } from "../lib/images";
+import { pitchOf, roleOf } from "../lib/site-meta";
+import { initialsOf } from "../lib/site-profile";
 
 /**
  * A round portrait. Square crop, centred on the face, then clipped to a
@@ -29,8 +22,8 @@ const Portrait = ({ profile }: { profile: PublicProfile }) => {
     <div className="aspect-square w-full rounded-full bg-muted p-1 ring-1 ring-border">
       {url ? (
         <img
-          src={sized(url, 320)}
-          srcSet={`${sized(url, 320)} 320w, ${sized(url, 640)} 640w`}
+          src={portrait(url, 320)}
+          srcSet={`${portrait(url, 320)} 320w, ${portrait(url, 640)} 640w`}
           sizes="(min-width: 1024px) 280px, (min-width: 640px) 144px, 104px"
           alt={`Portrait of ${profile.fullName}`}
           width={320}
@@ -53,7 +46,20 @@ const Portrait = ({ profile }: { profile: PublicProfile }) => {
 
 /** The evidence, in the first screen: figures derived from the portfolio's own data. */
 const ProofStrip = () => {
-  const facts = useFacts();
+  const { facts, loading } = useFacts();
+  // Holds the strip's height, so the sections below don't jump when the figures arrive.
+  if (loading) {
+    return (
+      <div
+        aria-hidden
+        className="mt-12 grid grid-cols-2 gap-x-6 gap-y-6 border-t pt-8 sm:grid-cols-4 lg:mt-16"
+      >
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-[3.25rem] w-24" />
+        ))}
+      </div>
+    );
+  }
   if (!facts.length) return null;
   return (
     <dl className="mt-12 grid grid-cols-2 gap-x-6 gap-y-6 border-t pt-8 sm:grid-cols-4 lg:mt-16">
@@ -97,7 +103,7 @@ export const HeroSection = ({
       <section aria-label="Introduction">
         <Container className="py-16 sm:py-24">
           <div role="alert" className="max-w-xl rounded-surface border p-6">
-            <h1 className="text-xl font-semibold">This portfolio isn&apos;t available right now</h1>
+            <h1 className="text-xl font-semibold">This portfolio isn’t available right now</h1>
             <p className="mt-2 text-muted-foreground">
               It may be temporarily offline. Please try again in a moment.
             </p>
@@ -112,9 +118,10 @@ export const HeroSection = ({
     );
   }
 
+  // Fills the screen, so nothing visible moves when the introduction arrives.
   if (loading || !profile) {
     return (
-      <section aria-label="Introduction">
+      <section aria-label="Introduction" className="min-h-screen">
         <Container className="grid gap-10 pb-12 pt-12 lg:grid-cols-[minmax(0,1fr)_280px] lg:pt-20">
           <div className="space-y-5" aria-busy="true" aria-label="Loading">
             <Skeleton className="h-5 w-48" />

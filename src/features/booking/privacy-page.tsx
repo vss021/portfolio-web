@@ -11,7 +11,7 @@ const ITEMS = [
   },
   {
     title: "Why",
-    text: "Only to contact you about setting up your portfolio workspace. We don't send marketing emails or sell your details.",
+    text: "Only to contact you about setting up your portfolio workspace. We don’t send marketing emails or sell your details.",
   },
   {
     title: "Who can see it",

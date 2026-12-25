@@ -8,7 +8,7 @@ import { Button } from "@/shared/ui/button";
  * the site's request/response motif: the path that was asked for, and the answer.
  */
 export const NotFoundContent = ({
-  title = "This page doesn't exist",
+  title = "This page doesn’t exist",
   description = "It may have moved, or the link may be wrong.",
   path,
 }: {

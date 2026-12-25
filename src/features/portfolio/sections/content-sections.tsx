@@ -1,5 +1,5 @@
 import { ArrowRight, ArrowUpRight, ChevronDown, Github } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { cn } from "@/shared/lib/utils";
@@ -25,6 +25,7 @@ import {
   leadOf,
   splitList,
 } from "../lib/content";
+import { fitted, fittedSet } from "../lib/images";
 
 /** "Featured": the site's one signature detail, an accent rule on the left. */
 const FEATURED_EDGE = "border-l-[3px] border-l-primary pl-5 sm:pl-6";
@@ -44,7 +45,7 @@ const ListSkeleton = ({ count, className }: { count: number; className?: string 
 );
 
 const SectionError = ({ what }: { what: string }) => (
-  <p className="text-muted-foreground">Couldn&apos;t load {what}. Refresh the page to try again.</p>
+  <p className="text-muted-foreground">Couldn’t load {what}. Refresh the page to try again.</p>
 );
 
 // ── Work (projects) ────────────────────────────────────────────────────────
@@ -95,7 +96,16 @@ const ProjectLinks = ({ project }: { project: PublicProject }) => (
 );
 
 /** Screenshot in a 16:10 frame, anchored top-left so headlines at the top aren't cropped. */
-const Shot = ({ project, className }: { project: PublicProject; className?: string }) => (
+const Shot = ({
+  project,
+  sizes,
+  className,
+}: {
+  project: PublicProject;
+  /** The width it's shown at, so the browser picks the right file. */
+  sizes: string;
+  className?: string;
+}) => (
   <Link
     to={`/project/${project.slug}`}
     tabIndex={-1}
@@ -104,7 +114,9 @@ const Shot = ({ project, className }: { project: PublicProject; className?: stri
   >
     {project.projectBanner?.url ? (
       <img
-        src={project.projectBanner.url}
+        src={fitted(project.projectBanner.url, 1200)}
+        srcSet={fittedSet(project.projectBanner.url)}
+        sizes={sizes}
         alt=""
         loading="lazy"
         width={1200}
@@ -120,7 +132,7 @@ const Shot = ({ project, className }: { project: PublicProject; className?: stri
 /** The flagship: wide image with the story beside it. */
 const FlagshipProject = ({ project }: { project: PublicProject }) => (
   <article className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
-    <Shot project={project} className="lg:col-span-7" />
+    <Shot project={project} sizes="(min-width: 1024px) 640px, 100vw" className="lg:col-span-7" />
     <div className={cn("min-w-0 space-y-4 lg:col-span-5", FEATURED_EDGE)}>
       <ProjectMeta project={project} />
       <h3 className="text-[1.375rem] font-semibold leading-[1.3] tracking-[-0.01em] sm:text-[1.75rem] sm:leading-[1.2]">
@@ -138,7 +150,7 @@ const FlagshipProject = ({ project }: { project: PublicProject }) => (
 /** Selected projects two and three. */
 const SelectedProject = ({ project }: { project: PublicProject }) => (
   <article className="min-w-0 space-y-5">
-    <Shot project={project} />
+    <Shot project={project} sizes="(min-width: 768px) 528px, 100vw" />
     <div className="space-y-2.5">
       <ProjectMeta project={project} />
       <h3 className="text-[1.0625rem] font-semibold leading-snug sm:text-[1.375rem] sm:leading-[1.3]">
@@ -196,10 +208,15 @@ const EarlierProject = ({
 );
 
 const PHONE_PREVIEW = 3;
+/** The list as the visitor left it, so Back from a project finds the same page. */
+const lastView = { filter: "All", expanded: false };
 
 const EarlierProjects = ({ projects }: { projects: PublicProject[] }) => {
-  const [filter, setFilter] = useState<string>("All");
-  const [expanded, setExpanded] = useState(false);
+  const [filter, setFilter] = useState(lastView.filter);
+  const [expanded, setExpanded] = useState(lastView.expanded);
+  useEffect(() => {
+    Object.assign(lastView, { filter, expanded });
+  }, [filter, expanded]);
   const categories = [...new Set(projects.map((p) => String(categoryOf(p))))];
   const shown = filter === "All" ? projects : projects.filter((p) => categoryOf(p) === filter);
 
@@ -261,7 +278,7 @@ export const ProjectsSection = ({ eyebrow }: { eyebrow?: string }) => {
       id="projects"
       title="Selected work"
       {...(eyebrow && { eyebrow })}
-      intro="Systems I've designed and built end to end."
+      intro="Systems I’ve designed and built end to end."
     >
       {isLoading && <ListSkeleton count={2} className="h-64" />}
       {isError && <SectionError what="projects" />}
@@ -402,7 +419,7 @@ export const TimelineSection = ({ eyebrow }: { eyebrow?: string }) => {
   const education = items.filter((i) => i.kind === "education");
 
   return (
-    <SiteSection id="experience" title="Where I've worked" {...(eyebrow && { eyebrow })}>
+    <SiteSection id="experience" title="Where I’ve worked" {...(eyebrow && { eyebrow })}>
       {isLoading && <ListSkeleton count={2} />}
       {isError && <SectionError what="the experience timeline" />}
       {experience.length > 0 && (

@@ -94,15 +94,19 @@ export interface Fact {
   label: string;
 }
 
+/** "My Studio (in development): …" is work under way, not something shipped. */
+const UNSHIPPED =
+  /\b(in (development|progress)|under development|coming soon|planned|prototype|unreleased)\b/i;
+
 /**
  * The proof strip: experience, products shipped (named products in the
- * experience descriptions), projects and problems solved. Each is hidden when
+ * experience descriptions, except those marked as unfinished), projects and problems solved. Each is hidden when
  * the data can't support it.
  */
-export const useFacts = (): Fact[] => {
-  const { data: timelines } = useTimelinesQuery();
-  const { data: projects } = useProjectsQuery();
-  const { data: platforms } = useCodingPlatformsQuery();
+export const useFacts = (): { facts: Fact[]; loading: boolean } => {
+  const { data: timelines, isLoading: timelinesLoading } = useTimelinesQuery();
+  const { data: projects, isLoading: projectsLoading } = useProjectsQuery();
+  const { data: platforms, isLoading: platformsLoading } = useCodingPlatformsQuery();
   const items = timelines?.items ?? [];
 
   const years = experienceYears(items);
@@ -110,7 +114,7 @@ export const useFacts = (): Fact[] => {
     items
       .filter(isExperience)
       .flatMap((t) => groupLines(t.description))
-      .flatMap((g) => (g.name ? [g.name] : [])),
+      .flatMap((g) => (g.name && !UNSHIPPED.test(g.descriptor ?? "") ? [g.name] : [])),
   ).size;
   const solved = (platforms?.items ?? []).reduce(
     // "700+ problems solved" → 700; platforms without a number add nothing.
@@ -120,12 +124,13 @@ export const useFacts = (): Fact[] => {
   const hundreds = Math.floor(solved / 100) * 100;
   const projectCount = projects?.items.length ?? 0;
 
-  return [
+  const facts = [
     years && { value: years, label: "years of experience" },
     products > 1 && { value: String(products), label: "products shipped" },
     projectCount > 0 && { value: String(projectCount), label: projectCount === 1 ? "project" : "projects" },
     hundreds > 0 && { value: `${hundreds.toLocaleString()}+`, label: "DSA problems solved" },
   ].filter(Boolean) as Fact[];
+  return { facts, loading: timelinesLoading || projectsLoading || platformsLoading };
 };
 
 // ── Projects ───────────────────────────────────────────────────────────────

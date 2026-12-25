@@ -51,10 +51,15 @@ export const HomePage = () => {
   return (
     <>
       <HeroSection profile={profile} loading={isLoading} />
-      {sections.projects && <ProjectsSection eyebrow={n.Work} />}
-      {sections.experience && <TimelineSection eyebrow={n.Experience} />}
-      <AboutSection profile={profile} eyebrow={n.About} />
-      <ContactSection profile={profile} eyebrow={n.Contact} />
+      {/* After the hero, so they aren't pushed down as it loads. Their data is already being fetched (useSiteSections). */}
+      {profile && (
+        <>
+          {sections.projects && <ProjectsSection eyebrow={n.Work} />}
+          {sections.experience && <TimelineSection eyebrow={n.Experience} />}
+          <AboutSection profile={profile} eyebrow={n.About} />
+          <ContactSection profile={profile} eyebrow={n.Contact} />
+        </>
+      )}
     </>
   );
 };
